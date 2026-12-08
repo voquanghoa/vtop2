@@ -7,6 +7,7 @@ fixed inputs, and save its output as golden fixtures for vtop2's tests.
 | Script     | Produces                     | Checked by                     |
 | ---------- | ---------------------------- | ------------------------------ |
 | `chart.js` | `tests/fixtures/chart.json`  | `chart::reference_tests` (Rust) |
+| `process.js` | `tests/fixtures/process.json` | `sensors::process::reference_tests` (Rust) |
 
 Regenerate the fixtures (requires Node.js):
 
@@ -14,6 +15,7 @@ Regenerate the fixtures (requires Node.js):
 cd tools/reference
 npm install
 node chart.js > ../../tests/fixtures/chart.json
+node process.js > ../../tests/fixtures/process.json
 ```
 
 The fixtures are committed, so `cargo test` does not need Node.js.
