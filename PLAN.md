@@ -27,7 +27,7 @@ src/
   main.rs            CLI parsing, terminal setup/teardown, panic-safe restore
   app.rs             App state + event loop (timers, input, draw)
   sensors/
-    mod.rs           Sensor trait (poll → Sample / table)
+    mod.rs           Poll intervals, Platform
     cpu.rs           CPU Chart Samples (0–100, floor)
     memory.rs        Memory Chart Samples (0–100, round)
     process.rs       Process Groups, Group CPU %, Sort Order
@@ -94,7 +94,7 @@ Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
 
 1. **Scaffold.** Create the cargo project and dependencies. Add a CI workflow. Terminal setup and teardown must restore the terminal on panic.
 2. **Braille canvas and chart algorithm.** Port `drawChart` as a pure function from (history, size, Zoom Level) to lines. The port is checked character for character against golden fixtures produced by the original JavaScript ([tools/reference](tools/reference)), at every Zoom Level.
-3. **Sensors.** Implement the CPU, memory and process sensors behind a trait. A fake sensor supplies fixed data for tests. Grouping and Group CPU % get unit tests.
+3. **Sensors.** Implement the CPU, memory and process sensors as thin `sysinfo` wrappers around pure functions. Process grouping, Group CPU %, rounding and sorting are checked against fixtures produced by vtop's own `sensors/process.js`.
 4. **Themes and colour.** Embed the 12 themes. Port blessed's 256-colour matching. Test that every theme parses and that colour matching gives blessed's results for each theme colour.
 5. **Screen.** Build the Header, both charts, the Process List with `drawTable` column dropping, and the Footer, with exact geometry. Add snapshot tests at 80×24 and 120×40.
 6. **Interaction.** Implement the keys, `dd` with PID-based Kill Group, selection tracking, the table pause after navigation, the mouse, resize and all CLI flags.

@@ -16,20 +16,32 @@ env:
 
 jobs:
   check:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.name }}
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - name: linux
+            runner: ubuntu-latest
+          # The project's own Mac. A bare `macos-latest` always goes to
+          # GitHub-hosted runners, even when a self-hosted runner has that
+          # label, so select the self-hosted runner by its own labels.
+          # NOTE: if the repository becomes public, do not run fork pull
+          # requests on this runner.
+          - name: macos
+            runner: [self-hosted, macOS, ARM64]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      # A self-hosted runner keeps its build directory between runs, and
+      # saving the cache there hung in its post step.
       - uses: Swatinem/rust-cache@v2
+        if: matrix.name != 'macos'
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test

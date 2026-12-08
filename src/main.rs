@@ -5,6 +5,8 @@ mod braille;
 #[allow(dead_code)]
 mod chart;
 mod cli;
+#[allow(dead_code, unused_imports)]
+mod sensors;
 
 use std::io;
 
