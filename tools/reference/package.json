@@ -4,6 +4,7 @@
   "description": "Runs code copied from the original vtop to produce golden fixtures for vtop2's tests",
   "license": "MIT",
   "dependencies": {
-    "drawille": "1.1.0"
+    "drawille": "1.1.0",
+    "blessed": "0.1.81"
   }
 }

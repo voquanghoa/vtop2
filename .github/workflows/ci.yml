@@ -1,11 +1,11 @@
 name: CI
 
+# Every branch push, so a branch is green before its pull request opens.
+# There is deliberately no `pull_request` trigger: fork pull requests must
+# never run on the self-hosted Mac below.
 on:
-  # Every branch push, so a branch is green before its pull request opens.
   push:
     branches: ['**']
-  # Pull requests from forks (same-repo PRs are already covered by push).
-  pull_request:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,7 +17,6 @@ env:
 jobs:
   check:
     name: ${{ matrix.name }}
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     strategy:
       fail-fast: false
       matrix:
@@ -27,8 +26,6 @@ jobs:
           # The project's own Mac. A bare `macos-latest` always goes to
           # GitHub-hosted runners, even when a self-hosted runner has that
           # label, so select the self-hosted runner by its own labels.
-          # NOTE: if the repository becomes public, do not run fork pull
-          # requests on this runner.
           - name: macos
             runner: [self-hosted, macOS, ARM64]
     runs-on: ${{ matrix.runner }}

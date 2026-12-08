@@ -2,12 +2,15 @@
 
 use clap::Parser;
 
+/// `--theme` help, listing the bundled themes as vtop did.
+const THEME_HELP: &str =
+    "Colour theme [acid|becca|brew|certs|dark|gooey|gruvbox|monokai|nord|parallax|seti|wizard]";
+
 /// A graphical activity monitor for the command line, inspired by vtop.
 #[derive(Debug, Parser)]
 #[command(name = "vtop2", version, about)]
 pub struct Cli {
-    /// Colour theme
-    #[arg(short = 't', long, value_name = "name", default_value = "parallax")]
+    #[arg(short = 't', long, value_name = "name", default_value = crate::theme::DEFAULT_THEME, help = THEME_HELP)]
     pub theme: String,
 
     /// Disable mouse interactivity
@@ -56,6 +59,12 @@ mod tests {
         assert!(!cli.mouse);
         assert_eq!(cli.quit_after, 5);
         assert_eq!(cli.update_interval, 100);
+    }
+
+    #[test]
+    fn theme_help_lists_every_bundled_theme() {
+        let names: Vec<_> = crate::theme::names().collect();
+        assert!(THEME_HELP.ends_with(&format!("[{}]", names.join("|"))));
     }
 
     #[test]
