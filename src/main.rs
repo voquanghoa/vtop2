@@ -1,4 +1,9 @@
 mod app;
+// Not drawn on screen until the layout lands (PLAN.md phase 5).
+#[allow(dead_code)]
+mod braille;
+#[allow(dead_code)]
+mod chart;
 mod cli;
 
 use std::io;
