@@ -37,8 +37,9 @@ pub struct ProcessGroup {
     pub memory_percent: String,
     /// The processes in this group, used by Kill Group.
     pub pids: Vec<u32>,
-    cpu: f64,
-    memory: f64,
+    /// Unrounded sums, the sort keys.
+    pub(crate) cpu: f64,
+    pub(crate) memory: f64,
 }
 
 impl ProcessGroup {

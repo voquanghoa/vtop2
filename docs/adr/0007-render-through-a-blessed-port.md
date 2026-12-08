@@ -4,5 +4,5 @@ vtop2 draws its whole screen with `src/blessed.rs`, a port of the parts of bless
 
 ## Consequences
 
-- Fidelity is tested end to end. `tools/reference/screen.js` runs vtop's real `app.js` inside blessed with a fake terminal and pinned inputs, and `ui::reference_tests` compares every cell (character, colours and bold) at several sizes and with every theme.
+- Fidelity is tested end to end. `tools/reference/screen.js` runs vtop's real `app.js` inside blessed with a fake terminal and pinned inputs, and `dashboard::reference_tests` compares every cell (character, colours and bold) at several sizes, with every theme, and after scripted key presses, mouse events and resizes.
 - New screen features should be expressed as blessed-style elements, not ratatui widgets, or they will look different from the rest of the screen.

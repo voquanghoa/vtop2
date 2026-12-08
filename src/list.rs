@@ -66,11 +66,9 @@ impl ListState {
             ListCommand::PageDown => self.move_by(visible, visible),
             ListCommand::ViewTop => self.move_by(self.base - self.selected, visible),
             ListCommand::ViewMiddle => self.move_by(self.base + shown / 2 - self.selected, visible),
-            // blessed used `down(n)`, and `down(0)` moves by one.
-            ListCommand::ViewBottom => {
-                let by = self.base + shown - self.selected;
-                self.move_by(if by == 0 { 1 } else { by }, visible);
-            }
+            // blessed used `down(n)`, where `down(0)` moves by one, but `n`
+            // is at least 1 here: the selected row is always in view.
+            ListCommand::ViewBottom => self.move_by(self.base + shown - self.selected, visible),
         }
     }
 

@@ -25,7 +25,8 @@ Vocabulary: see [GLOSSARY.md](GLOSSARY.md). Decisions: see [docs/adr/](docs/adr)
 ```
 src/
   main.rs            CLI parsing, terminal setup/teardown, panic-safe restore
-  app.rs             App state + event loop (timers, input, draw)
+  app.rs             Event loop: terminal, sensors, timers; performs Effects
+  dashboard.rs       Everything on screen and how input changes it (no I/O)
   sensors/
     mod.rs           Poll intervals, Platform
     cpu.rs           CPU Chart Samples (0–100, floor)
@@ -38,7 +39,8 @@ src/
   colour.rs          Port of blessed's hex → xterm-256 matching (ADR 0004)
   blessed.rs         Port of blessed's text layout and painting (ADR 0007)
   ui.rs              Header, charts, Process List, Footer: geometry and draw order
-  input.rs           Key/mouse handling, `dd` detection, selection tracking
+  input.rs           Keys and mouse → Actions, in vtop's handler order, `dd`
+  list.rs            Port of blessed's List selection and scrolling
 themes/*.json        Copied unchanged from vtop (credited in NOTICE)
 tests/               Snapshot and unit tests
 ```
@@ -96,6 +98,8 @@ The details below must be reproduced exactly.
 | `dd` on macOS's `kernel_task` (PID 0)            | PID 0 is never signalled               | `kill(0, …)` would signal vtop2's own process group |
 | Resize: Footer and load average stay where they were, selection resets | Everything is laid out again, selection kept | Bug |
 | npm update check, `u` key, upgrade banner        | Removed for now                        | No release channel yet (issue) |
+| `Ctrl+U` started the self-upgrade (blessed names it `u`) | `Ctrl+U` moves half a page up, as the list binding meant | Bug |
+| Zoom shows at the next draw tick (≤ 300 ms)      | Zoom shows at once                     | Redrawn after every key |
 | Footer links to `parall.ax/vtop`                 | Links to the vtop2 repository          | Different project  |
 | Header says `vtop`                               | Header says `vtop2`                    | Different project  |
 | Windows partially works                          | Not supported                          | [ADR 0003](docs/adr/0003-linux-and-macos-only.md) |
@@ -110,8 +114,8 @@ Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
 3. **Sensors.** Implement the CPU, memory and process sensors as thin `sysinfo` wrappers around pure functions. Process grouping, Group CPU %, rounding and sorting are checked against fixtures produced by vtop's own `sensors/process.js`.
 4. **Themes and colour.** Embed the 12 themes. Port blessed's `colors.convert` (names, hex → xterm-256, and its match-cache quirk). Check it against fixtures produced by blessed itself, covering every theme colour plus an RGB grid.
 5. **Screen.** Build the Header, both charts, the Process List with `drawTable` column dropping, and the Footer, with exact geometry, painted through a port of blessed ([ADR 0007](docs/adr/0007-render-through-a-blessed-port.md)). Every cell is compared with vtop's own `app.js` rendered by blessed at several sizes and with every theme ([tools/reference/screen.js](tools/reference/screen.js)).
-6. **Interaction.** Implement the keys, `dd` with PID-based Kill Group, selection tracking, the table pause after navigation, the mouse, resize and all CLI flags.
-7. **Fidelity pass.** Extend the screen harness to scripted key presses (zoom, sort, navigation, scrolling) and resizes. Then run the manual side-by-side checklist below for every theme.
+6. **Interaction.** Implement the keys, `dd` with PID-based Kill Group, selection tracking, the mouse, resize and all CLI flags. The List port is checked against blessed's own List ([tools/reference/list.js](tools/reference/list.js)).
+7. **Fidelity pass.** The screen harness also presses keys (navigation, paging, `H`/`M`/`L`, zoom, sort), uses the mouse and resizes the terminal. It snapshots vtop's screen after the draw tick that follows each step, and vtop2 must match every cell of every snapshot. Then run the manual side-by-side checklist below for every theme.
 
 ## Manual side-by-side checklist (per theme, Linux and macOS)
 

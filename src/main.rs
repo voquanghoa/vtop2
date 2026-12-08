@@ -4,6 +4,7 @@ mod braille;
 mod chart;
 mod cli;
 mod colour;
+mod dashboard;
 mod input;
 mod list;
 mod sensors;

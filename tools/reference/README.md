@@ -9,13 +9,17 @@ the libraries it used (drawille 1.1.0, blessed 0.1.81), with fixed inputs, and s
 | `chart.js` | `tests/fixtures/chart.json`  | `chart::reference_tests` (Rust) |
 | `process.js` | `tests/fixtures/process.json` | `sensors::process::reference_tests` (Rust) |
 | `colour.js` | `tests/fixtures/colour.json` | `colour::reference_tests` (Rust) |
-| `screen.js` | `tests/fixtures/screen.json` | `ui::reference_tests` (Rust) |
+| `screen.js` | `tests/fixtures/screen.json` | `dashboard::reference_tests` (Rust) |
 | `list.js` | `tests/fixtures/list.json` | `list::reference_tests` (Rust) |
 
 `screen.js` runs vtop's real `app.js` (from the `vtop` npm package) inside
 blessed with a fake terminal. Hostname, clock, load average, sensor values and
-the process list are pinned. The only edits to `app.js` are vtop2's intended
-differences: the header says "vtop2" and the footer shows the vtop2 URL.
+the process list are pinned. Some scenarios then press keys, use the mouse
+or resize the terminal, and the screen is snapshotted after the draw tick that
+follows each step. The only edits to `app.js` are vtop2's intended
+differences: the header says "vtop2", the footer shows the vtop2 URL, and a
+resize lays out the Footer and load average again and keeps the selection.
+`child_process` is stubbed, so `dd` cannot kill anything.
 
 Regenerate the fixtures (requires Node.js):
 
