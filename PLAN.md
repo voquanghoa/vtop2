@@ -93,7 +93,7 @@ Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
 `cargo test`, run in CI on `ubuntu-latest` and `macos-latest`.
 
 1. **Scaffold.** Create the cargo project and dependencies. Add a CI workflow. Terminal setup and teardown must restore the terminal on panic.
-2. **Braille canvas and chart algorithm.** Port `drawChart` as a pure function from (history, size, Zoom Level) to lines. Unit tests cover the fill, every Zoom Level and the `%` label.
+2. **Braille canvas and chart algorithm.** Port `drawChart` as a pure function from (history, size, Zoom Level) to lines. The port is checked character for character against golden fixtures produced by the original JavaScript ([tools/reference](tools/reference)), at every Zoom Level.
 3. **Sensors.** Implement the CPU, memory and process sensors behind a trait. A fake sensor supplies fixed data for tests. Grouping and Group CPU % get unit tests.
 4. **Themes and colour.** Embed the 12 themes. Port blessed's 256-colour matching. Test that every theme parses and that colour matching gives blessed's results for each theme colour.
 5. **Screen.** Build the Header, both charts, the Process List with `drawTable` column dropping, and the Footer, with exact geometry. Add snapshot tests at 80×24 and 120×40.

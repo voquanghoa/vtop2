@@ -1,0 +1,9 @@
+{
+  "name": "vtop2-reference",
+  "private": true,
+  "description": "Runs code copied from the original vtop to produce golden fixtures for vtop2's tests",
+  "license": "MIT",
+  "dependencies": {
+    "drawille": "1.1.0"
+  }
+}

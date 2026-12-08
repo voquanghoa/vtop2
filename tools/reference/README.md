@@ -1,0 +1,19 @@
+# Reference fixtures from the original vtop
+
+vtop2 must render exactly like vtop. The scripts here run code **copied
+verbatim from vtop 0.6.1** (MIT, © 2014 James Hall, Parallax Agency Ltd) with
+fixed inputs, and save its output as golden fixtures for vtop2's tests.
+
+| Script     | Produces                     | Checked by                     |
+| ---------- | ---------------------------- | ------------------------------ |
+| `chart.js` | `tests/fixtures/chart.json`  | `chart::reference_tests` (Rust) |
+
+Regenerate the fixtures (requires Node.js):
+
+```sh
+cd tools/reference
+npm install
+node chart.js > ../../tests/fixtures/chart.json
+```
+
+The fixtures are committed, so `cargo test` does not need Node.js.
