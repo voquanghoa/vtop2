@@ -21,6 +21,8 @@ pub enum Effect {
     Quit,
     /// Kill Group on this Process Group.
     Kill(ProcessGroup),
+    /// Save this theme as the one to start with (the Theme Picker's Apply).
+    SaveTheme(String),
     /// Switch the Sort Order, re-poll, and call `select_first` 200 ms later
     /// (only when the Sort Order actually changes, as in vtop).
     Sort(SortOrder),
@@ -211,12 +213,17 @@ impl Dashboard {
     /// Enter / Apply keeps the previewed theme; Esc / Cancel restores the
     /// one in use before.
     fn close_picker(&mut self, keep: bool) -> Vec<Effect> {
-        if let Some(picker) = self.picker.take()
-            && !keep
-        {
+        let Some(picker) = self.picker.take() else {
+            return Vec::new();
+        };
+        if keep {
+            vec![Effect::SaveTheme(
+                theme::names()[self.theme_index].to_owned(),
+            )]
+        } else {
             self.show_theme(picker.original());
+            Vec::new()
         }
-        Vec::new()
     }
 
     fn perform(&mut self, action: Action) -> Option<Effect> {
@@ -329,7 +336,10 @@ mod tests {
         press(&mut dashboard, KeyCode::Char('j')); // wizard
         press(&mut dashboard, KeyCode::Down); // stays on the last theme
         assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
-        press(&mut dashboard, KeyCode::Enter);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Enter),
+            vec![Effect::SaveTheme("wizard".into())]
+        );
         assert!(dashboard.picker.is_none());
         assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
         // Reopening starts on the theme now in use.
@@ -426,12 +436,15 @@ mod tests {
         press(&mut dashboard, KeyCode::Char('t'));
         click(&mut dashboard, 30, 6); // becca
         assert_eq!(dashboard.theme, Theme::by_name("becca").unwrap());
-        click(&mut dashboard, 50, 18); // Cancel
+        assert_eq!(click(&mut dashboard, 50, 18), vec![]); // Cancel saves nothing
         assert!(dashboard.picker.is_none());
         assert_eq!(dashboard.theme, Theme::by_name("parallax").unwrap());
         press(&mut dashboard, KeyCode::Char('t'));
         click(&mut dashboard, 30, 13); // nord
-        click(&mut dashboard, 28, 18); // Apply
+        assert_eq!(
+            click(&mut dashboard, 28, 18),
+            vec![Effect::SaveTheme("nord".into())]
+        );
         assert!(dashboard.picker.is_none());
         assert_eq!(dashboard.theme, Theme::by_name("nord").unwrap());
         // With --no-mouse, clicks do nothing.

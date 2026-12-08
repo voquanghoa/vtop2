@@ -38,7 +38,7 @@ Prebuilt binaries and package-manager installs are planned.
 ```
 vtop2 [OPTIONS]
 
-  -t, --theme <name>                 Colour theme (default: parallax)
+  -t, --theme <name>                 Colour theme, overriding the saved one (default: parallax)
       --no-mouse                     Disable mouse interactivity
       --quit-after <seconds>         Quit after the given number of seconds (0 = never)
       --update-interval <ms>         Milliseconds between screen updates (default: 300)
@@ -86,7 +86,16 @@ vtop2 --theme nord
 Or press `t` while vtop2 runs: a Theme Picker lists the themes, `↑`/`↓`
 (or the mouse) previews each one on the whole screen, `Enter` keeps it and
 `Esc` goes back.
-The choice lasts until vtop2 exits.
+Applying a theme saves it, and vtop2 starts with it next time. `--theme`
+still wins for that run, without changing the saved theme. The theme is saved
+in `$XDG_CONFIG_HOME/vtop2/config.toml`, or `~/.config/vtop2/config.toml`
+(also on macOS):
+
+```toml
+theme = "nord"
+```
+
+Delete the file to go back to the default, parallax.
 
 ## FAQ
 

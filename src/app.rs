@@ -1,6 +1,7 @@
 //! Application state and the main event loop.
 
 use std::io;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use ratatui::DefaultTerminal;
@@ -23,8 +24,10 @@ const SORT_SELECT_DELAY: Duration = Duration::from_millis(200);
 
 /// The terminal, the sensors and the clocks around a [`Dashboard`].
 pub struct App {
-    /// The `--theme` name; the Dashboard owns the theme from then on.
+    /// The theme to start with; the Dashboard owns the theme from then on.
     theme: String,
+    /// Where the Theme Picker saves the theme it applies.
+    config: Option<PathBuf>,
     update_interval: Duration,
     quit_at: Option<Instant>,
     should_quit: bool,
@@ -52,18 +55,19 @@ struct Timers {
 }
 
 impl App {
-    pub fn new(cli: &Cli) -> Result<Self, sysinfo::Error> {
+    pub fn new(cli: &Cli, theme: String, config: Option<PathBuf>) -> Result<Self, sysinfo::Error> {
         let quit_at =
             (cli.quit_after > 0).then(|| Instant::now() + Duration::from_secs(cli.quit_after));
         let mut app = Self {
-            theme: cli.theme.clone(),
+            dashboard: Dashboard::new(&theme, cli.mouse, (0, 0)),
+            theme,
+            config,
             update_interval: Duration::from_millis(cli.update_interval),
             quit_at,
             should_quit: false,
             cpu: CpuSensor::new()?,
             memory: MemorySensor::new()?,
             processes: ProcessSensor::new()?,
-            dashboard: Dashboard::new(&cli.theme, cli.mouse, (0, 0)),
             mouse: cli.mouse,
             select_first_at: None,
             hostname: sysinfo::System::host_name().unwrap_or_default(),
@@ -166,6 +170,13 @@ impl App {
         match effect {
             Effect::Quit => self.should_quit = true,
             Effect::Kill(group) => group.terminate(),
+            Effect::SaveTheme(name) => {
+                // The theme stays applied for this session even if saving
+                // fails, e.g. on a read-only home directory.
+                if let Some(path) = &self.config {
+                    let _ = crate::config::save_theme(path, &name);
+                }
+            }
             Effect::Sort(sort) => {
                 if self.processes.sort() != sort {
                     self.processes.set_sort(sort);

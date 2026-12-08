@@ -3,15 +3,16 @@
 use clap::Parser;
 
 /// `--theme` help, listing the bundled themes as vtop did.
-const THEME_HELP: &str =
-    "Colour theme [acid|becca|brew|certs|dark|gooey|gruvbox|monokai|nord|parallax|seti|wizard]";
+const THEME_HELP: &str = "Colour theme, overriding the one saved with `t` (default: parallax) \
+     [acid|becca|brew|certs|dark|gooey|gruvbox|monokai|nord|parallax|seti|wizard]";
 
 /// A graphical activity monitor for the command line, inspired by vtop.
 #[derive(Debug, Parser)]
 #[command(name = "vtop2", version, about)]
 pub struct Cli {
-    #[arg(short = 't', long, value_name = "name", default_value = crate::theme::DEFAULT_THEME, help = THEME_HELP)]
-    pub theme: String,
+    /// `None` when not given: then the saved theme, or the default, is used.
+    #[arg(short = 't', long, value_name = "name", help = THEME_HELP)]
+    pub theme: Option<String>,
 
     /// Disable mouse interactivity
     #[arg(long = "no-mouse", action = clap::ArgAction::SetFalse)]
@@ -38,7 +39,7 @@ mod tests {
     #[test]
     fn defaults_match_vtop() {
         let cli = parse(&[]);
-        assert_eq!(cli.theme, "parallax");
+        assert_eq!(cli.theme, None);
         assert!(cli.mouse);
         assert_eq!(cli.quit_after, 0);
         assert_eq!(cli.update_interval, 300);
@@ -55,7 +56,7 @@ mod tests {
             "--update-interval",
             "100",
         ]);
-        assert_eq!(cli.theme, "nord");
+        assert_eq!(cli.theme.as_deref(), Some("nord"));
         assert!(!cli.mouse);
         assert_eq!(cli.quit_after, 5);
         assert_eq!(cli.update_interval, 100);

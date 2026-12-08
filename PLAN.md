@@ -42,6 +42,7 @@ src/
   input.rs           Keys and mouse → Actions, in vtop's handler order, `dd`
   list.rs            Port of blessed's List selection and scrolling
   picker.rs          Theme Picker state and popup geometry (not in vtop)
+  config.rs          Config file: the saved theme (not in vtop)
 themes/*.json        Copied from vtop (credited in NOTICE); seti/certs borders changed
 tests/               Snapshot and unit tests
 ```
@@ -86,7 +87,7 @@ The details below must be reproduced exactly.
 
 **Mouse** (unless `--no-mouse`): over the Process List, the wheel moves the selection by 2 rows and a click selects a row.
 
-**CLI:** `-t/--theme` (default `parallax`; an unknown theme prints `The theme '<x>' does not exist.` and exits with code 1), `--no-mouse`, `--quit-after <s>`, `--update-interval <ms>`, `-V/--version`.
+**CLI:** `-t/--theme` (overrides the theme saved by the Theme Picker, else `parallax`; an unknown theme prints `The theme '<x>' does not exist.` and exits with code 1), `--no-mouse`, `--quit-after <s>`, `--update-interval <ms>`, `-V/--version`.
 
 ## Intentional differences from vtop
 
@@ -116,7 +117,9 @@ not cover them, so they have their own tests.
   mouse wheel, or a click on a theme) move and preview the theme on the whole
   screen. `Enter` or clicking Apply keeps it, and `Esc` or clicking Cancel
   restores the previous one. While it is open it takes every key except
-  `Ctrl+C`, so `dd` and `q` cannot fire. The choice is not saved. The Footer
+  `Ctrl+C`, so `dd` and `q` cannot fire. Applying saves the theme to the
+  config file, so vtop2 starts with it next time; `--theme` still wins
+  ([ADR 0008](docs/adr/0008-config-file.md)). The Footer
   lists `t Theme` after vtop's keys.
 - **Visible borders in seti and certs**: their theme files drew borders in
   black (`#000000`), invisible on dark terminals. vtop2 uses grey
