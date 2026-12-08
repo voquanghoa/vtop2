@@ -1,6 +1,7 @@
 //! Themes: the twelve colour schemes ported from vtop, embedded in the binary.
 //!
-//! The JSON files in `themes/` are vtop's, unchanged (credited in NOTICE).
+//! The JSON files in `themes/` are vtop's (credited in NOTICE), except that
+//! seti and certs draw their borders in grey instead of black.
 //! A colour a theme leaves out means the terminal default, as in blessed.
 
 use serde::Deserialize;
@@ -25,10 +26,9 @@ const THEMES: [(&str, &str); 12] = [
     ("wizard", include_str!("../themes/wizard.json")),
 ];
 
-/// The names `--theme` accepts.
-#[cfg(test)]
-pub fn names() -> impl Iterator<Item = &'static str> {
-    THEMES.iter().map(|(name, _)| *name)
+/// The names `--theme` accepts, in the Theme Picker's order.
+pub fn names() -> [&'static str; 12] {
+    THEMES.map(|(name, _)| name)
 }
 
 /// A theme with every colour resolved the way blessed resolved it.
@@ -143,12 +143,12 @@ mod tests {
         for name in names() {
             Theme::by_name(name).unwrap_or_else(|e| panic!("{name}: {e}"));
         }
-        assert_eq!(names().count(), 12);
+        assert_eq!(names().len(), 12);
     }
 
     #[test]
     fn names_are_sorted_and_match_the_files() {
-        let names: Vec<_> = names().collect();
+        let names: Vec<_> = names().to_vec();
         let mut sorted = names.clone();
         sorted.sort_unstable();
         assert_eq!(names, sorted);

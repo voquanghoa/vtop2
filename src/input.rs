@@ -21,6 +21,8 @@ pub enum Action {
     ZoomIn,
     ZoomOut,
     List(ListCommand),
+    /// `t`: open the Theme Picker (not in vtop).
+    OpenThemePicker,
 }
 
 /// Process List movements, as blessed's list bindings define them.
@@ -94,6 +96,11 @@ impl Input {
         // vtop's handler.
         if key.is("q") || key.is("escape") || (key.is("c") && key.ctrl) {
             return vec![Action::Quit];
+        }
+        // vtop2's own key, unused by vtop and by blessed's list.
+        if key.is("t") && !key.ctrl {
+            self.last_was_d = false;
+            return vec![Action::OpenThemePicker];
         }
         // vtop matched on the key name alone, so Ctrl+D (half a page down)
         // could also arm or fire `dd`. vtop2 only counts plain `d` presses.
@@ -252,6 +259,16 @@ mod tests {
         assert_eq!(ch(&mut input, 'c'), vec![Action::Sort(SortOrder::Cpu)]);
         assert_eq!(ch(&mut input, 'g'), vec![Action::List(ListCommand::First)]);
         assert_eq!(ch(&mut input, 'G'), vec![Action::List(ListCommand::Last)]);
+    }
+
+    #[test]
+    fn t_opens_the_theme_picker() {
+        let mut input = Input::default();
+        assert_eq!(ch(&mut input, 't'), vec![Action::OpenThemePicker]);
+        assert_eq!(ch(&mut input, 'T'), vec![Action::OpenThemePicker]);
+        ch(&mut input, 'd');
+        ch(&mut input, 't');
+        assert_eq!(ch(&mut input, 'd'), vec![Action::HoldSelection]); // t broke the dd
     }
 
     #[test]

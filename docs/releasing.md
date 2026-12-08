@@ -26,12 +26,13 @@ The release channels themselves are tracked in issue #1.
 
 | Source | Licence | What vtop2 uses | Notice |
 | ------ | ------- | --------------- | ------ |
-| vtop 0.6.1, © 2014 James Hall, Parallax Agency Ltd | MIT | Screen layout, `drawChart`, `drawTable`, process grouping; the 12 themes byte for byte | Full text in NOTICE; theme authors listed as vtop credits them |
+| vtop 0.6.1, © 2014 James Hall, Parallax Agency Ltd | MIT | Screen layout, `drawChart`, `drawTable`, process grouping; the 12 themes (seti and certs with grey instead of black borders) | Full text in NOTICE; theme authors listed as vtop credits them |
 | blessed 0.1.81, © 2013-2015 Christopher Jeffrey and contributors | MIT | Colour palette and matching, text layout and painting rules, List scrolling | Full text in NOTICE |
 | drawille (node) 1.1.0, © 2014 Bence Dányi | MIT | Braille canvas | Full text in NOTICE |
 
 The three licence texts in NOTICE were compared with the LICENSE files in the
-npm packages and match. The theme files are identical to vtop's.
+npm packages and match. The theme files are identical to vtop's except for the seti and certs
+border colour.
 
 node-drawille is an independent MIT implementation. The Python drawille it is
 named after is AGPL-3.0, but vtop2 takes no code from it, and the braille dot

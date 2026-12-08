@@ -4,8 +4,9 @@
 //
 // The only changes made to app.js are vtop2's intentional differences
 // (PLAN.md, "Intentional differences from vtop"): the header says "vtop2",
-// the footer links to the vtop2 repository, and a resize lays out the Footer
-// and load average again and keeps the Process List selection.
+// the footer links to the vtop2 repository and lists `t`, a resize lays out
+// the Footer and load average again and keeps the Process List selection,
+// and the themes are vtop2's own files (seti and certs have visible borders).
 //
 // Everything that varies is pinned: hostname, load average, clock, sensor
 // values (fed one per draw tick) and the process list. Some scenarios also
@@ -209,6 +210,8 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
       if (request === 'os') return Object.assign({}, require('os'), { hostname: () => HOSTNAME, loadavg: () => LOAD_AVERAGE })
       if (request === './upgrade.js') return { check () {}, install () {} }
       if (request === 'child_process') return { exec () {} }
+      const theme = /^\.\/themes\/([a-z]+)\.json$/.exec(request)
+      if (theme) return JSON.parse(fs.readFileSync(path.join(__dirname, '../../themes', `${theme[1]}.json`), 'utf8'))
       if (request === './sensors/cpu.js') return cpu
       if (request === './sensors/memory.js') return memory
       if (request === './sensors/process.js') return processPlugin
@@ -224,6 +227,7 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
   substitute('{bold}vtop{/bold}', '{bold}vtop2{/bold}')
   substitute('` vtop for ${os.hostname()}', '` vtop2 for ${os.hostname()}')
   substitute("'{|}http://parall.ax/vtop'", "'{|}https://github.com/voquanghoa/vtop2'")
+  substitute("'m': 'Sort by Mem'", "'m': 'Sort by Mem',\n      't': 'Theme'")
   // Resizing: the Footer stays at the bottom, the load average centred, and
   // the new Process List keeps the selection.
   substitute('top: program.rows - 1,', "top: '100%-1',")

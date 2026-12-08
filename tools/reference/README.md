@@ -17,8 +17,9 @@ blessed with a fake terminal. Hostname, clock, load average, sensor values and
 the process list are pinned. Some scenarios then press keys, use the mouse
 or resize the terminal, and the screen is snapshotted after the draw tick that
 follows each step. The only edits to `app.js` are vtop2's intended
-differences: the header says "vtop2", the footer shows the vtop2 URL, and a
-resize lays out the Footer and load average again and keeps the selection.
+differences: the header says "vtop2", the footer shows the vtop2 URL and
+lists `t`, a resize lays out the Footer and load average again and keeps the
+selection, and vtop loads vtop2's theme files (seti and certs borders).
 `child_process` is stubbed, so `dd` cannot kill anything.
 
 Regenerate the fixtures (requires Node.js):

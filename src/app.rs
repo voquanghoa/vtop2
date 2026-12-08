@@ -13,7 +13,6 @@ use crate::sensors::{
     CPU_POLL_INTERVAL, CpuSensor, MEMORY_POLL_INTERVAL, MemorySensor, PROCESS_POLL_INTERVAL,
     ProcessSensor,
 };
-use crate::theme::Theme;
 use crate::ui;
 
 /// vtop refreshed the clock and load average once a second.
@@ -24,7 +23,8 @@ const SORT_SELECT_DELAY: Duration = Duration::from_millis(200);
 
 /// The terminal, the sensors and the clocks around a [`Dashboard`].
 pub struct App {
-    theme: Theme,
+    /// The `--theme` name; the Dashboard owns the theme from then on.
+    theme: String,
     update_interval: Duration,
     quit_at: Option<Instant>,
     should_quit: bool,
@@ -52,18 +52,18 @@ struct Timers {
 }
 
 impl App {
-    pub fn new(cli: &Cli, theme: Theme) -> Result<Self, sysinfo::Error> {
+    pub fn new(cli: &Cli) -> Result<Self, sysinfo::Error> {
         let quit_at =
             (cli.quit_after > 0).then(|| Instant::now() + Duration::from_secs(cli.quit_after));
         let mut app = Self {
-            theme,
+            theme: cli.theme.clone(),
             update_interval: Duration::from_millis(cli.update_interval),
             quit_at,
             should_quit: false,
             cpu: CpuSensor::new()?,
             memory: MemorySensor::new()?,
             processes: ProcessSensor::new()?,
-            dashboard: Dashboard::default(),
+            dashboard: Dashboard::new(&cli.theme, cli.mouse, (0, 0)),
             mouse: cli.mouse,
             select_first_at: None,
             hostname: sysinfo::System::host_name().unwrap_or_default(),
@@ -87,7 +87,7 @@ impl App {
             header: start + HEADER_INTERVAL,
         };
         let size = terminal.size()?;
-        self.dashboard = Dashboard::new(self.mouse, (size.width, size.height));
+        self.dashboard = Dashboard::new(&self.theme, self.mouse, (size.width, size.height));
         terminal.draw(|frame| self.draw(frame))?;
 
         while !self.should_quit {
@@ -184,9 +184,9 @@ impl App {
 
     fn draw(&self, frame: &mut Frame) {
         let area = frame.area();
-        let model =
-            self.dashboard
-                .model(&self.theme, &self.hostname, self.load_average, self.clock);
+        let model = self
+            .dashboard
+            .model(&self.hostname, self.load_average, self.clock);
         ui::render(&model, area.width, area.height).paint(frame.buffer_mut(), area);
     }
 }

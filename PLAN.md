@@ -41,7 +41,8 @@ src/
   ui.rs              Header, charts, Process List, Footer: geometry and draw order
   input.rs           Keys and mouse → Actions, in vtop's handler order, `dd`
   list.rs            Port of blessed's List selection and scrolling
-themes/*.json        Copied unchanged from vtop (credited in NOTICE)
+  picker.rs          Theme Picker state and popup geometry (not in vtop)
+themes/*.json        Copied from vtop (credited in NOTICE); seti/certs borders changed
 tests/               Snapshot and unit tests
 ```
 
@@ -103,6 +104,24 @@ The details below must be reproduced exactly.
 | Footer links to `parall.ax/vtop`                 | Links to the vtop2 repository          | Different project  |
 | Header says `vtop`                               | Header says `vtop2`                    | Different project  |
 | Windows partially works                          | Not supported                          | [ADR 0003](docs/adr/0003-linux-and-macos-only.md) |
+
+## Improvements beyond vtop
+
+Added after 1.0 parity, as the project's own features. The vtop fixtures do
+not cover them, so they have their own tests.
+
+- **Theme Picker** (`t`): a centred popup listing the bundled themes, in the
+  Process List's border and item colours, with `Enter Apply` and `Esc Cancel`
+  buttons styled like the Footer's keys. `↑`/`↓`/`j`/`k`/`g`/`G` (or the
+  mouse wheel, or a click on a theme) move and preview the theme on the whole
+  screen. `Enter` or clicking Apply keeps it, and `Esc` or clicking Cancel
+  restores the previous one. While it is open it takes every key except
+  `Ctrl+C`, so `dd` and `q` cannot fire. The choice is not saved. The Footer
+  lists `t Theme` after vtop's keys.
+- **Visible borders in seti and certs**: their theme files drew borders in
+  black (`#000000`), invisible on dark terminals. vtop2 uses grey
+  (`#6d6d6d`, which blessed rounds to 242). `#4e4e4e` would not work: blessed's
+  match cache turns exact palette colours into one of the first 8, here black.
 
 ## Phases
 

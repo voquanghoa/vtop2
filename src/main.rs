@@ -7,6 +7,7 @@ mod colour;
 mod dashboard;
 mod input;
 mod list;
+mod picker;
 mod sensors;
 mod table;
 mod theme;
@@ -24,14 +25,11 @@ use crate::theme::Theme;
 
 fn main() -> io::Result<()> {
     let cli = Cli::parse();
-    let theme = match Theme::by_name(&cli.theme) {
-        Ok(theme) => theme,
-        Err(err) => {
-            // vtop printed this to stdout and exited with status 1.
-            println!("{err}");
-            std::process::exit(1);
-        }
-    };
+    if let Err(err) = Theme::by_name(&cli.theme) {
+        // vtop printed this to stdout and exited with status 1.
+        println!("{err}");
+        std::process::exit(1);
+    }
 
     // ratatui::init enters the alternate screen and raw mode, and installs a
     // panic hook that restores the terminal before the panic message prints.
@@ -40,7 +38,7 @@ fn main() -> io::Result<()> {
         execute!(io::stdout(), EnableMouseCapture)?;
     }
 
-    let result = match App::new(&cli, theme) {
+    let result = match App::new(&cli) {
         Ok(app) => app.run(&mut terminal),
         Err(err) => Err(io::Error::other(err.to_string())),
     };

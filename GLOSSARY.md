@@ -32,6 +32,10 @@ _Avoid_: graph scale
 A named colour scheme for the Header, charts, Process List and Footer.
 _Avoid_: skin, colour scheme
 
+**Theme Picker**:
+A popup for switching to another bundled Theme while vtop2 runs, showing each one on the whole screen before it is kept or cancelled.
+_Avoid_: theme menu, theme switcher
+
 ### Measurement
 
 **Sample**:

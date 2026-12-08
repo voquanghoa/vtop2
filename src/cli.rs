@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn theme_help_lists_every_bundled_theme() {
-        let names: Vec<_> = crate::theme::names().collect();
+        let names: Vec<_> = crate::theme::names().to_vec();
         assert!(THEME_HELP.ends_with(&format!("[{}]", names.join("|"))));
     }
 

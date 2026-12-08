@@ -3,14 +3,17 @@
 //! the Effects it returns. Tests drive it the same way, side by side with
 //! vtop itself (tools/reference/screen.js).
 
-use ratatui::crossterm::event::Event;
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
 
 use crate::chart::{History, ZoomLevel};
-use crate::input::{Action, Input};
+use crate::input::{Action, Input, ListCommand};
 use crate::list::ListState;
+use crate::picker::{self, ThemePicker};
 use crate::sensors::{ProcessGroup, SortOrder};
-use crate::theme::Theme;
-use crate::ui::{Layout, ScreenModel};
+use crate::theme::{self, Theme};
+use crate::ui::{Layout, PickerView, ScreenModel};
 
 /// Work only the App can do.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,8 +26,14 @@ pub enum Effect {
     Sort(SortOrder),
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Dashboard {
+    /// The theme on screen: the one in use, or the one being previewed.
+    theme: Theme,
+    /// Index into `theme::names()` of `theme`.
+    theme_index: usize,
+    /// The Theme Picker, while it is open.
+    picker: Option<ThemePicker>,
     /// Draw ticks so far; each one records a Sample per chart.
     position: u64,
     cpu_history: History,
@@ -46,12 +55,38 @@ pub struct Dashboard {
 }
 
 impl Dashboard {
-    pub fn new(mouse: bool, size: (u16, u16)) -> Self {
+    /// `theme` is a bundled theme's name, already checked by the CLI.
+    pub fn new(theme: &str, mouse: bool, size: (u16, u16)) -> Self {
+        let theme_index = theme::names()
+            .iter()
+            .position(|name| *name == theme)
+            .expect("the CLI only accepts bundled themes");
         Self {
+            theme: Self::load(theme_index),
+            theme_index,
+            picker: None,
+            position: 0,
+            cpu_history: History::default(),
+            memory_history: History::default(),
+            zoom: ZoomLevel::default(),
+            groups: Vec::new(),
+            rows: Vec::new(),
+            list: ListState::default(),
+            hold_selection: false,
+            input: Input::default(),
             mouse,
             size,
-            ..Self::default()
         }
+    }
+
+    fn load(index: usize) -> Theme {
+        Theme::by_name(theme::names()[index]).expect("bundled themes load")
+    }
+
+    /// Shows theme `index` on the whole screen.
+    fn show_theme(&mut self, index: usize) {
+        self.theme_index = index;
+        self.theme = Self::load(index);
     }
 
     /// vtop's `draw`: advance one position, record a Sample per chart and
@@ -87,6 +122,9 @@ impl Dashboard {
     }
 
     pub fn handle_event(&mut self, event: Event) -> Vec<Effect> {
+        if self.picker.is_some() {
+            return self.picker_event(event);
+        }
         let actions = match event {
             Event::Key(key) if key.kind == ratatui::crossterm::event::KeyEventKind::Press => {
                 self.input.key(key)
@@ -112,8 +150,81 @@ impl Dashboard {
             .collect()
     }
 
+    /// While the Theme Picker is open it takes every key and click: nothing
+    /// reaches the Process List, so `dd` cannot fire by accident.
+    fn picker_event(&mut self, event: Event) -> Vec<Effect> {
+        let (cols, rows) = self.size;
+        let visible = picker::visible_rows(cols, rows);
+        let Some(picker) = self.picker.as_mut() else {
+            return Vec::new();
+        };
+        let command = match event {
+            Event::Key(KeyEvent {
+                code,
+                modifiers,
+                kind: KeyEventKind::Press,
+                ..
+            }) => match code {
+                KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
+                    return vec![Effect::Quit];
+                }
+                KeyCode::Up | KeyCode::Char('k') => ListCommand::Move(-1),
+                KeyCode::Down | KeyCode::Char('j') => ListCommand::Move(1),
+                KeyCode::Home | KeyCode::Char('g') => ListCommand::First,
+                KeyCode::End | KeyCode::Char('G') => ListCommand::Last,
+                KeyCode::Enter => return self.close_picker(true),
+                KeyCode::Esc => return self.close_picker(false),
+                _ => return Vec::new(),
+            },
+            Event::Mouse(mouse) if self.mouse => {
+                let (x, y) = (i32::from(mouse.column), i32::from(mouse.row));
+                match mouse.kind {
+                    MouseEventKind::ScrollDown => ListCommand::Move(1),
+                    MouseEventKind::ScrollUp => ListCommand::Move(-1),
+                    MouseEventKind::Up(MouseButton::Left) => {
+                        match picker::click(cols, rows, x, y) {
+                            picker::Click::Row(row) => {
+                                ListCommand::Select(picker.scroll() as i64 + row)
+                            }
+                            picker::Click::Apply => return self.close_picker(true),
+                            picker::Click::Cancel => return self.close_picker(false),
+                            picker::Click::None => return Vec::new(),
+                        }
+                    }
+                    _ => return Vec::new(),
+                }
+            }
+            Event::Resize(width, height) => {
+                self.size = (width, height);
+                picker.resize(picker::visible_rows(width, height));
+                self.list.resize(self.visible_rows());
+                return Vec::new();
+            }
+            _ => return Vec::new(),
+        };
+        picker.apply(command, visible);
+        let selected = picker.selected();
+        self.show_theme(selected);
+        Vec::new()
+    }
+
+    /// Enter / Apply keeps the previewed theme; Esc / Cancel restores the
+    /// one in use before.
+    fn close_picker(&mut self, keep: bool) -> Vec<Effect> {
+        if let Some(picker) = self.picker.take()
+            && !keep
+        {
+            self.show_theme(picker.original());
+        }
+        Vec::new()
+    }
+
     fn perform(&mut self, action: Action) -> Option<Effect> {
         match action {
+            Action::OpenThemePicker => {
+                let visible = picker::visible_rows(self.size.0, self.size.1);
+                self.picker = Some(ThemePicker::open(self.theme_index, visible));
+            }
             Action::Quit => return Some(Effect::Quit),
             Action::HoldSelection => self.hold_selection = true,
             Action::KillGroup => {
@@ -137,13 +248,16 @@ impl Dashboard {
     /// Everything on screen, for `ui::render`.
     pub fn model<'a>(
         &'a self,
-        theme: &'a Theme,
         hostname: &'a str,
         load_average: [f64; 3],
         clock: (u32, u32, u32),
     ) -> ScreenModel<'a> {
         ScreenModel {
-            theme,
+            theme: &self.theme,
+            picker: self.picker.as_ref().map(|p| PickerView {
+                selected: p.selected(),
+                scroll: p.scroll(),
+            }),
             hostname,
             load_average,
             clock,
@@ -169,6 +283,163 @@ fn table_row(group: &ProcessGroup) -> [String; 4] {
         group.count.to_string(),
         group.memory_percent.clone(),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::colour::TermColour;
+    use crate::ui::render;
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
+
+    fn press(dashboard: &mut Dashboard, code: KeyCode) -> Vec<Effect> {
+        dashboard.handle_event(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)))
+    }
+
+    fn group(command: &str) -> ProcessGroup {
+        ProcessGroup {
+            command: command.into(),
+            cpu_percent: "0.0".into(),
+            count: 1,
+            memory_percent: "0.0".into(),
+            pids: vec![u32::MAX],
+            cpu: 0.0,
+            memory: 0.0,
+        }
+    }
+
+    fn screen_text(dashboard: &Dashboard, cols: u16, rows: u16) -> Vec<String> {
+        let screen = render(&dashboard.model("host", [0.0; 3], (0, 0, 0)), cols, rows);
+        (0..rows as i32)
+            .map(|y| {
+                (0..cols as i32)
+                    .map(|x| screen.get(x, y).unwrap().1)
+                    .collect()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn picker_previews_while_moving_and_enter_keeps_the_theme() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        press(&mut dashboard, KeyCode::Char('t'));
+        assert!(dashboard.picker.is_some());
+        press(&mut dashboard, KeyCode::Down); // seti
+        assert_eq!(dashboard.theme, Theme::by_name("seti").unwrap());
+        press(&mut dashboard, KeyCode::Char('j')); // wizard
+        press(&mut dashboard, KeyCode::Down); // stays on the last theme
+        assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
+        press(&mut dashboard, KeyCode::Enter);
+        assert!(dashboard.picker.is_none());
+        assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
+        // Reopening starts on the theme now in use.
+        press(&mut dashboard, KeyCode::Char('t'));
+        assert_eq!(dashboard.picker.as_ref().unwrap().selected(), 11);
+    }
+
+    #[test]
+    fn esc_restores_the_theme_and_does_not_quit() {
+        let mut dashboard = Dashboard::new("nord", true, (80, 24));
+        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('g')); // acid
+        assert_eq!(dashboard.theme, Theme::by_name("acid").unwrap());
+        assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![]);
+        assert!(dashboard.picker.is_none());
+        assert_eq!(dashboard.theme, Theme::by_name("nord").unwrap());
+        // Closed again, Esc quits as in vtop.
+        assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![Effect::Quit]);
+    }
+
+    #[test]
+    fn keys_do_not_reach_the_process_list_while_the_picker_is_open() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        dashboard.tick(None, None, Some(&[group("a"), group("b"), group("c")]));
+        press(&mut dashboard, KeyCode::Char('t'));
+        for code in [
+            KeyCode::Char('d'),
+            KeyCode::Char('d'),
+            KeyCode::Char('q'),
+            KeyCode::Char('m'),
+        ] {
+            assert_eq!(press(&mut dashboard, code), vec![]);
+        }
+        press(&mut dashboard, KeyCode::Char('j'));
+        press(&mut dashboard, KeyCode::Esc);
+        assert_eq!(dashboard.list.selected(), 0);
+        let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        press(&mut dashboard, KeyCode::Char('t'));
+        assert_eq!(
+            dashboard.handle_event(Event::Key(ctrl_c)),
+            vec![Effect::Quit]
+        );
+    }
+
+    #[test]
+    fn popup_lists_every_theme_and_the_buttons() {
+        let mut dashboard = Dashboard::new("gruvbox", true, (80, 24));
+        press(&mut dashboard, KeyCode::Char('t'));
+        let text = screen_text(&dashboard, 80, 24);
+        let cells =
+            |y: usize, x: usize, n: usize| text[y].chars().skip(x).take(n).collect::<String>();
+        assert_eq!(cells(4, 24, 32), format!("┌─ Theme {}┐", "─".repeat(22)));
+        assert_eq!(cells(5, 25, 30), format!(" acid{}", " ".repeat(25)));
+        assert_eq!(cells(16, 25, 30), format!(" wizard{}", " ".repeat(23)));
+        assert_eq!(cells(17, 25, 30), " ".repeat(30));
+        assert_eq!(cells(18, 24, 32), "│  Enter  Apply    Esc  Cancel │");
+        assert_eq!(cells(19, 24, 32), format!("└{}┘", "─".repeat(30)));
+        let screen = render(&dashboard.model("host", [0.0; 3], (0, 0, 0)), 80, 24);
+        let theme = Theme::by_name("gruvbox").unwrap();
+        // gruvbox (the 7th theme) is highlighted in gruvbox's colours.
+        assert_eq!(screen.get(26, 11).unwrap().0.bg, theme.selected_bg);
+        assert_eq!(screen.get(26, 10).unwrap().0.bg, theme.item_bg);
+        // The key chips are black on white, like the Footer's.
+        let chip = screen.get(27, 18).unwrap();
+        assert_eq!(
+            (chip.1, chip.0.fg, chip.0.bg),
+            ('E', TermColour::Indexed(0), TermColour::Indexed(7))
+        );
+    }
+
+    #[test]
+    fn small_terminal_scrolls_the_picker() {
+        let mut dashboard = Dashboard::new("wizard", true, (40, 8));
+        press(&mut dashboard, KeyCode::Char('t'));
+        let picker = dashboard.picker.as_ref().unwrap();
+        assert_eq!((picker.selected(), picker.scroll()), (11, 10)); // 2 rows visible
+        dashboard.handle_event(Event::Resize(80, 24));
+        press(&mut dashboard, KeyCode::Up);
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(text[15].contains(" seti "), "{}", text[15]);
+    }
+
+    #[test]
+    fn mouse_picks_a_theme_and_presses_the_buttons() {
+        let click = |dashboard: &mut Dashboard, column, row| {
+            dashboard.handle_event(Event::Mouse(MouseEvent {
+                kind: MouseEventKind::Up(MouseButton::Left),
+                column,
+                row,
+                modifiers: KeyModifiers::NONE,
+            }))
+        };
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        press(&mut dashboard, KeyCode::Char('t'));
+        click(&mut dashboard, 30, 6); // becca
+        assert_eq!(dashboard.theme, Theme::by_name("becca").unwrap());
+        click(&mut dashboard, 50, 18); // Cancel
+        assert!(dashboard.picker.is_none());
+        assert_eq!(dashboard.theme, Theme::by_name("parallax").unwrap());
+        press(&mut dashboard, KeyCode::Char('t'));
+        click(&mut dashboard, 30, 13); // nord
+        click(&mut dashboard, 28, 18); // Apply
+        assert!(dashboard.picker.is_none());
+        assert_eq!(dashboard.theme, Theme::by_name("nord").unwrap());
+        // With --no-mouse, clicks do nothing.
+        let mut dashboard = Dashboard::new("parallax", false, (80, 24));
+        press(&mut dashboard, KeyCode::Char('t'));
+        click(&mut dashboard, 30, 6);
+        assert_eq!(dashboard.theme, Theme::by_name("parallax").unwrap());
+    }
 }
 
 /// Compares every cell with vtop's own app.js rendered by blessed, including
@@ -307,7 +578,6 @@ mod reference_tests {
     /// compares every snapshot.
     fn check(fixture: &Value, failures: &mut Vec<String>) {
         let name = fixture["name"].as_str().unwrap();
-        let theme = Theme::by_name(fixture["theme"].as_str().unwrap()).unwrap();
         let load: Vec<f64> = fixture["loadAverage"]
             .as_array()
             .unwrap()
@@ -327,7 +597,7 @@ mod reference_tests {
         let by_cpu = groups(&fixture["processes"]);
         let by_memory = groups(&fixture["byMemory"]);
         let mut sort = SortOrder::Cpu;
-        let mut dashboard = Dashboard::new(true, size);
+        let mut dashboard = Dashboard::new(fixture["theme"].as_str().unwrap(), true, size);
         let sample = |key: &str, tick: usize| fixture[key][tick - 1].as_u64().map(|v| v as u8);
         let steps = fixture["steps"].as_array().unwrap();
         let snapshots = fixture["snapshots"].as_array().unwrap();
@@ -339,7 +609,6 @@ mod reference_tests {
             dashboard.tick(sample("cpu", tick), sample("memory", tick), Some(shown));
             if let Some(snapshot) = snapshots.iter().find(|s| s["tick"] == tick) {
                 let model = dashboard.model(
-                    &theme,
                     fixture["hostname"].as_str().unwrap(),
                     [load[0], load[1], load[2]],
                     (clock[0], clock[1], clock[2]),

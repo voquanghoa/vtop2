@@ -5,7 +5,8 @@ vtop2 is an independent Rust rewrite inspired by vtop
 (https://github.com/MrRio/vtop). Its screen layout, chart drawing algorithm,
 process-table layout and the twelve bundled themes are ported from vtop.
 vtop is distributed under the MIT License reproduced below, and that notice
-applies to those ported portions. vtop2 is not affiliated with or endorsed by
+applies to those ported portions. The seti and certs themes are modified: their
+borders are grey (#6d6d6d) instead of black (#000000). vtop2 is not affiliated with or endorsed by
 vtop's authors.
 
 The repository's tools/reference/ scripts contain code copied verbatim from

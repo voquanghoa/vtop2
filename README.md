@@ -69,6 +69,7 @@ alias oldtop="/usr/bin/top"
 | `Ctrl+U` / `Ctrl+D` | Move half a page up / down           |
 | `Ctrl+B` / `Ctrl+F` | Move a page up / down                |
 | `H` / `M` / `L`   | Top / middle / bottom of the view (as in vtop, `H`/`L` also zoom and `M` also sorts by memory) |
+| `t`               | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
 | `q`, `Esc`, `Ctrl+C` | Quit                                |
 
 With a mouse, scroll or click in the process list.
@@ -81,6 +82,11 @@ With a mouse, scroll or click in the process list.
 ```sh
 vtop2 --theme nord
 ```
+
+Or press `t` while vtop2 runs: a Theme Picker lists the themes, `↑`/`↓`
+(or the mouse) previews each one on the whole screen, `Enter` keeps it and
+`Esc` goes back.
+The choice lasts until vtop2 exits.
 
 ## FAQ
 
@@ -100,6 +106,9 @@ vtop2 matches vtop's screen and key bindings, with these deliberate changes:
 - Once you pick a row, the selection stays on that process group when the list re-sorts.
 - Resizing the terminal keeps the selection and lays the whole screen out again.
 - There is no `u` self-upgrade key yet.
+- `t` opens a Theme Picker (vtop had no way to change theme while running).
+- The seti and certs themes draw grey borders; vtop's black ones vanished on
+  dark terminals.
 
 The reasons are recorded in [`docs/adr/`](docs/adr).
 

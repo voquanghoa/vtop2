@@ -5,14 +5,15 @@
 use crate::blessed::{Align, Attr, Element, Screen};
 use crate::chart::{self, History, ZoomLevel};
 use crate::colour::TermColour;
+use crate::picker;
 use crate::table::{self, Table};
-use crate::theme::Theme;
+use crate::theme::{self as themes, Theme};
 
 /// The project URL shown in the Footer.
 pub const PROJECT_URL: &str = "https://github.com/voquanghoa/vtop2";
 
-/// The Footer's key bindings, in vtop's order.
-const FOOTER_KEYS: [(&str, &str); 7] = [
+/// The Footer's key bindings, in vtop's order, then vtop2's own.
+const FOOTER_KEYS: [(&str, &str); 8] = [
     ("dd", "Kill process"),
     ("j", "Down"),
     ("k", "Up"),
@@ -20,6 +21,8 @@ const FOOTER_KEYS: [(&str, &str); 7] = [
     ("G", "Jump to bottom"),
     ("c", "Sort by CPU"),
     ("m", "Sort by Mem"),
+    // Not in vtop: the Theme Picker.
+    ("t", "Theme"),
 ];
 
 /// Everything the screen shows.
@@ -37,6 +40,15 @@ pub struct ScreenModel<'a> {
     /// Index of the selected row.
     pub selected: usize,
     /// Index of the first visible row.
+    pub scroll: usize,
+    /// The Theme Picker popup, while it is open.
+    pub picker: Option<PickerView>,
+}
+
+/// The Theme Picker's list: which theme is selected, which is shown first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PickerView {
+    pub selected: usize,
     pub scroll: usize,
 }
 
@@ -257,7 +269,67 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     }
     processes.label(" Process List ").render(&mut screen);
 
+    if let Some(view) = model.picker {
+        render_picker(&mut screen, theme, view, cols, rows);
+    }
     screen
+}
+
+/// The Theme Picker, on top of everything, in the theme it previews: the
+/// Process List's border and item colours.
+fn render_picker(screen: &mut Screen, theme: &Theme, view: PickerView, cols: u16, rows: u16) {
+    let (left, top, width, height) = picker::area(cols, rows);
+    let popup = Element {
+        left,
+        top,
+        width,
+        height,
+        style: Attr::fg(theme.table),
+        border: Some(Attr::fg(theme.table_border)),
+        ..Element::default()
+    };
+    popup.render(screen);
+    let visible = (height - 2).max(0) as usize;
+    let names = themes::names();
+    let shown = names.iter().enumerate().skip(view.scroll).take(visible);
+    for (row, (index, name)) in shown.enumerate() {
+        let (fg, bg) = if index == view.selected {
+            (theme.selected_fg, theme.selected_bg)
+        } else {
+            (theme.item_fg, theme.item_bg)
+        };
+        Element {
+            left: left + 1,
+            top: top + 1 + row as i32,
+            width: width - 2,
+            height: 1,
+            style: Attr {
+                bold: false,
+                fg,
+                bg,
+            },
+            content: format!(" {name}"),
+            ..Element::default()
+        }
+        .render(screen);
+    }
+    if let Some((y, apply, cancel)) = picker::buttons(cols, rows) {
+        for ((key, action), span) in [(picker::APPLY, apply), (picker::CANCEL, cancel)] {
+            Element {
+                left: span.start,
+                top: y,
+                width: span.end - span.start,
+                height: 1,
+                style: Attr::fg(theme.table),
+                content: format!(
+                    "{{white-bg}}{{black-fg}} {key} {{/black-fg}}{{/white-bg}} {action}"
+                ),
+                ..Element::default()
+            }
+            .render(screen);
+        }
+    }
+    popup.label(" Theme ").render(screen);
 }
 
 /// The chart box content vtop built: braille rows, with the current value
