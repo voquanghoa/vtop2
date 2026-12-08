@@ -5,7 +5,13 @@ vtop2 is an independent Rust rewrite inspired by vtop
 (https://github.com/MrRio/vtop). Its screen layout, chart drawing algorithm,
 process-table layout and the twelve bundled themes are ported from vtop.
 vtop is distributed under the MIT License reproduced below, and that notice
-applies to those ported portions.
+applies to those ported portions. vtop2 is not affiliated with or endorsed by
+vtop's authors.
+
+The repository's tools/reference/ scripts contain code copied verbatim from
+vtop (and run vtop, blessed and drawille from npm) to generate the test
+fixtures in tests/fixtures/, which are therefore vtop's own output. They are
+used only for testing and are not part of the vtop2 program.
 
 vtop2 also ports parts of two libraries vtop was built on, both MIT-licensed
 (their notices are reproduced at the end of this file):
@@ -14,6 +20,10 @@ vtop2 also ports parts of two libraries vtop was built on, both MIT-licensed
   - blessed 0.1.81 (https://github.com/chjj/blessed): the colour palette and
     colour matching in src/colour.rs, and the text layout and painting rules
     in src/blessed.rs.
+
+The vtop2 program is also built from Rust crates published under their own
+permissive licenses (MIT, Apache-2.0 and similar); their notices accompany
+binary releases (see docs/releasing.md).
 
 Bundled themes and their original authors (as credited in vtop):
   acid      lefoy

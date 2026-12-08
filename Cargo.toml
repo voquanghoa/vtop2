@@ -8,6 +8,8 @@ repository = "https://github.com/voquanghoa/vtop2"
 readme = "README.md"
 keywords = ["top", "monitor", "tui", "cpu", "process"]
 categories = ["command-line-utilities"]
+# The fixture generators are only for regenerating tests/fixtures.
+exclude = [".github/", "tools/"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
