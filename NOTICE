@@ -1,0 +1,48 @@
+vtop2
+Copyright (c) 2026 Võ Quang Hoà
+
+vtop2 is an independent Rust rewrite inspired by vtop
+(https://github.com/MrRio/vtop). Its screen layout, chart drawing algorithm,
+process-table layout and the twelve bundled themes are ported from vtop.
+vtop is distributed under the MIT License reproduced below, and that notice
+applies to those ported portions.
+
+Bundled themes and their original authors (as credited in vtop):
+  acid      lefoy
+  becca     James Hall
+  brew      James Hall
+  certs     Ivan Brennan
+  dark      boboman13
+  gooey     Matt Harris
+  gruvbox   Danil Antoshkin
+  monokai   Dean Eigenmann
+  nord      Valentin Klinghammewr
+  parallax  James Hall
+  seti      Kevin Niedermayr
+  wizard    James Hall
+
+--------------------------------------------------------------------------------
+vtop license
+--------------------------------------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) 2014 James Hall, Parallax Agency Ltd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

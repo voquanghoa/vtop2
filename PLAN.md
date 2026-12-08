@@ -1,0 +1,118 @@
+# vtop2 implementation plan
+
+Goal for **1.0**: reproduce [vtop 0.6.1](https://github.com/MrRio/vtop) in Rust,
+**cell for cell and key for key**, on Linux and macOS, and fix vtop's known bugs.
+New features are out of scope for 1.0 and are tracked as GitHub issues labelled
+`enhancement`.
+
+Vocabulary: see [GLOSSARY.md](GLOSSARY.md). Decisions: see [docs/adr/](docs/adr).
+
+## Technology
+
+| Concern         | Choice                                                         |
+| --------------- | -------------------------------------------------------------- |
+| Terminal I/O    | `crossterm` (alternate screen, raw mode, mouse)                 |
+| Layout / render | `ratatui` (boxes, borders, labels, styled text)                 |
+| Charts          | Own drawille-style braille buffer ([ADR 0002](docs/adr/0002-own-braille-canvas.md)) |
+| Metrics         | `sysinfo` ([ADR 0001](docs/adr/0001-sysinfo-instead-of-ps.md))  |
+| Signals         | `nix` (`kill(pid, SIGTERM)`) ([ADR 0006](docs/adr/0006-kill-group-by-pid.md)) |
+| CLI             | `clap` (derive)                                                 |
+| Themes          | Original JSON files embedded with `include_str!`, parsed by `serde_json` |
+| Snapshot tests  | `ratatui::backend::TestBackend` + `insta`                       |
+
+## Module layout (single binary crate)
+
+```
+src/
+  main.rs            CLI parsing, terminal setup/teardown, panic-safe restore
+  app.rs             App state + event loop (timers, input, draw)
+  sensors/
+    mod.rs           Sensor trait (poll → Sample / table)
+    cpu.rs           CPU Chart Samples (0–100, floor)
+    memory.rs        Memory Chart Samples (0–100, round)
+    process.rs       Process Groups, Group CPU %, Sort Order
+  braille.rs         Braille pixel buffer (2×4 dots per cell) → lines of text
+  chart.rs           Port of vtop drawChart (history, Zoom Level, fill, % label)
+  table.rs           Port of vtop drawTable (column dropping, padding)
+  theme.rs           Theme model + 12 embedded themes
+  colour.rs          Port of blessed's hex → xterm-256 matching (ADR 0004)
+  ui.rs              Header, charts, Process List, Footer geometry and widgets
+  input.rs           Key/mouse handling, `dd` detection, selection tracking
+themes/*.json        Copied unchanged from vtop (credited in NOTICE)
+tests/               Snapshot and unit tests
+```
+
+## Fidelity reference (from vtop 0.6.1 source)
+
+The details below must be reproduced exactly.
+
+**Geometry** (screen of `cols × rows`, blessed percentages are floored):
+- Header: row 0. The left part is ` vtop2 for <hostname> ` ("vtop2" in bold) in `theme.title.fg`. `Load Average: a.aa b.bb c.cc` starts at column `floor(cols/2 − 14)`. The clock `HH:MM:SS ` is right-aligned in a 9-column field.
+- CPU Chart: top 1, full width, height `floor(rows × 0.5)`, bordered, label ` CPU Usage `.
+- Memory Chart: top `graphHeight + 1`, left 0, width `floor(cols × 0.5)`, height `graphHeight − 2`, label ` Memory Usage `.
+- Process List: same top and height as the Memory Chart, left `floor(cols × 0.5)`, width `cols − memoryWidth`, label ` Process List `.
+- Footer: row `rows − 1`. Each key entry renders as `␠␠<key>` (key in black on white) followed by ` <action>`, for `dd j k g G c m` in that order. The text `https://github.com/voquanghoa/vtop2` is right-aligned.
+- On resize, rebuild the layout but **keep the chart history**.
+
+**Charts:**
+- Canvas size in dots: CPU `(w − 3) × 2` by `(h − 2) × 4`, Memory likewise from its own box.
+- The history keeps the last 5000 Samples. A new Sample is appended on every draw tick.
+- `computeValue(v) = H − floor(((H + 1) / 100) × v) − 1`. Fill from the line down to the bottom.
+- Zoom Level starts at 1. `←`/`h` doubles it, up to 8. `→`/`l` halves it, down to 0.125. When zoomed in, the gaps between Samples are interpolated; when zoomed out, columns are skipped.
+- The current value is shown as a right-aligned 3-character `NN%` in white, spliced into the last 4 cells of the first chart row.
+
+**Process List:**
+- Columns: `Command`, `CPU %`, `Count`, `Memory %`.
+- Padding is 1, rising to 2 when the width is above 50 and to 3 when it is above 80. Command takes whatever width is left. While Command would be narrower than 12, the right-most column is dropped. The header row is bold.
+- Grouping: macOS uses the basename of the command, Linux uses the part before the first `/` of the kernel's command name.
+- Group CPU % = the sum of per-process CPU ÷ the number of logical cores, formatted to one decimal place. Memory % = the sum of per-process memory, formatted to one decimal place. Both columns sort descending.
+- The selected row uses `theme.table.items.selected`; other rows use `theme.table.items.item`.
+- For 1 s after `j`/`k`/`↑`/`↓`, table refreshes are paused, as in vtop.
+
+**Timing:** draw every `--update-interval` ms (default 300). The CPU and memory sensors poll every 200 ms and processes every 2000 ms. The header clock and load average update every 1 s.
+
+**Keys:** `q`, `Esc` and `Ctrl+C` quit. `c` and `m` switch the Sort Order, re-poll and select the first row. `dd` performs a Kill Group. The `j k ↑ ↓ g G h l ← →` keys work as described in the README. The mouse can click to select and scroll the Process List, unless `--no-mouse` is given.
+
+**CLI:** `-t/--theme` (default `parallax`; an unknown theme prints `The theme '<x>' does not exist.` and exits with code 1), `--no-mouse`, `--quit-after <s>`, `--update-interval <ms>`, `-V/--version`.
+
+## Intentional differences from vtop
+
+| vtop behaviour                                   | vtop2                                  | Why                |
+| ------------------------------------------------ | -------------------------------------- | ------------------ |
+| macOS memory computed with `^` (XOR) and the wrong units | Used/total memory from `sysinfo`       | Bug ([ADR 0001](docs/adr/0001-sysinfo-instead-of-ps.md)) |
+| `dd` runs `killall "<name>"` through a shell     | SIGTERM to the group's PIDs            | Security ([ADR 0006](docs/adr/0006-kill-group-by-pid.md)) |
+| Selection sticks to the row index                | Selection follows the Process Group    | Prevents killing the wrong group ([ADR 0005](docs/adr/0005-selection-follows-process-group.md)) |
+| npm update check, `u` key, upgrade banner        | Removed for now                        | No release channel yet (issue) |
+| Footer links to `parall.ax/vtop`                 | Links to the vtop2 repository          | Different project  |
+| Header says `vtop`                               | Header says `vtop2`                    | Different project  |
+| Windows partially works                          | Not supported                          | [ADR 0003](docs/adr/0003-linux-and-macos-only.md) |
+
+## Phases
+
+Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
+`cargo test`, run in CI on `ubuntu-latest` and `macos-latest`.
+
+1. **Scaffold.** Create the cargo project and dependencies. Add a CI workflow. Terminal setup and teardown must restore the terminal on panic.
+2. **Braille canvas and chart algorithm.** Port `drawChart` as a pure function from (history, size, Zoom Level) to lines. Unit tests cover the fill, every Zoom Level and the `%` label.
+3. **Sensors.** Implement the CPU, memory and process sensors behind a trait. A fake sensor supplies fixed data for tests. Grouping and Group CPU % get unit tests.
+4. **Themes and colour.** Embed the 12 themes. Port blessed's 256-colour matching. Test that every theme parses and that colour matching gives blessed's results for each theme colour.
+5. **Screen.** Build the Header, both charts, the Process List with `drawTable` column dropping, and the Footer, with exact geometry. Add snapshot tests at 80×24 and 120×40.
+6. **Interaction.** Implement the keys, `dd` with PID-based Kill Group, selection tracking, the table pause after navigation, the mouse, resize and all CLI flags.
+7. **Fidelity pass.** Build a small reference harness from the original vtop (Node, outside the crate) that feeds it the same fixed data at the same sizes and dumps its screen. Compare the dumps with vtop2's snapshots. Then run the manual side-by-side checklist below for every theme.
+
+## Manual side-by-side checklist (per theme, Linux and macOS)
+
+- [ ] The Header text, bold and colours match. The load average and clock are positioned correctly.
+- [ ] The chart borders, labels, fill shape and `%` label match.
+- [ ] All 4 zoom-in and 3 zoom-out steps look identical.
+- [ ] The Process List columns, padding, bold header and selected-row colours match.
+- [ ] Narrowing the terminal drops columns at the same widths as vtop.
+- [ ] The Footer key styling and the right-aligned URL match.
+- [ ] Resizing keeps the chart history.
+- [ ] `c`/`m` sorting, `g`/`G`, `j`/`k` and the mouse behave the same.
+- [ ] `dd` terminates the group, and no other processes.
+
+## Deferred (GitHub issues)
+
+Release channels, self-upgrade, custom theme files, Process List search,
+Windows support, and extra sensors (network, disk).

@@ -1,0 +1,55 @@
+# vtop2
+
+A graphical activity monitor for the terminal: a Rust rewrite that reproduces the look and behaviour of the original vtop.
+
+## Language
+
+### Screen
+
+**Header**:
+The top row showing the app name and hostname on the left, the Load Average in the middle and the wall-clock time on the right.
+
+**CPU Chart**:
+The full-width upper panel plotting overall CPU usage over time.
+_Avoid_: CPU graph, graph1
+
+**Memory Chart**:
+The lower-left panel plotting used memory as a share of total memory over time.
+_Avoid_: graph2, RAM graph
+
+**Process List**:
+The lower-right panel listing Process Groups as a table.
+_Avoid_: process table, task list
+
+**Footer**:
+The bottom row listing the key bindings on the left and the project URL on the right.
+
+**Zoom Level**:
+How many screen columns one sample occupies in both charts, from 1/8 (zoomed out) to 8 (zoomed in).
+_Avoid_: graph scale
+
+**Theme**:
+A named colour scheme for the Header, charts, Process List and Footer.
+_Avoid_: skin, colour scheme
+
+### Measurement
+
+**Sample**:
+One reading of a metric, as a percentage from 0 to 100.
+_Avoid_: data point, value
+
+**Process Group**:
+All running processes that share the same command name, shown as one row.
+_Avoid_: process, app
+
+**Group CPU %**:
+The summed CPU usage of a Process Group as a share of the whole machine, where 100% means every core is fully busy.
+
+**Sort Order**:
+Which column orders the Process List: CPU or memory, always descending.
+
+### Actions
+
+**Kill Group**:
+Sending a terminate signal to every process in the selected Process Group.
+_Avoid_: killall, kill process

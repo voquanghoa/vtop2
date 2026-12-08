@@ -1,0 +1,3 @@
+# Own braille canvas instead of ratatui's Chart/Canvas widgets
+
+vtop2 uses ratatui for layout, borders and colours. The CPU Chart and Memory Chart, however, are drawn on a small drawille-style braille buffer that we wrote ourselves. On top of it runs a direct port of vtop's `drawChart` algorithm: the area fill, the `computeValue` row mapping, the interpolation at Zoom Level > 1, the column skipping at Zoom Level < 1, and the percentage drawn in the top-right corner. ratatui's built-in widgets plot points differently and cannot reproduce vtop's filled shape cell for cell. Matching the original look is the project's primary requirement.
