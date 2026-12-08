@@ -5,6 +5,7 @@
   "license": "MIT",
   "dependencies": {
     "drawille": "1.1.0",
-    "blessed": "0.1.81"
+    "blessed": "0.1.81",
+    "vtop": "0.6.1"
   }
 }

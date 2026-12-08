@@ -3,7 +3,6 @@
 //! The JSON files in `themes/` are vtop's, unchanged (credited in NOTICE).
 //! A colour a theme leaves out means the terminal default, as in blessed.
 
-use ratatui::style::Color;
 use serde::Deserialize;
 
 use crate::colour::{TermColour, convert};
@@ -32,22 +31,22 @@ pub fn names() -> impl Iterator<Item = &'static str> {
     THEMES.iter().map(|(name, _)| *name)
 }
 
-/// A theme with every colour resolved for the terminal.
-#[derive(Debug, Clone, PartialEq)]
+/// A theme with every colour resolved the way blessed resolved it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
     /// The Header's "vtop2" text.
-    pub title: Color,
+    pub title: TermColour,
     /// Braille dots in the CPU Chart and Memory Chart.
-    pub chart: Color,
-    pub chart_border: Color,
+    pub chart: TermColour,
+    pub chart_border: TermColour,
     /// The Process List's bold column header row.
-    pub table: Color,
-    pub table_border: Color,
-    pub selected_fg: Color,
-    pub selected_bg: Color,
-    pub item_fg: Color,
-    pub item_bg: Color,
-    pub footer: Color,
+    pub table: TermColour,
+    pub table_border: TermColour,
+    pub selected_fg: TermColour,
+    pub selected_bg: TermColour,
+    pub item_fg: TermColour,
+    pub item_bg: TermColour,
+    pub footer: TermColour,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -119,12 +118,7 @@ struct Items {
 
 impl ThemeFile {
     fn resolve(&self) -> Theme {
-        let c = |colour: &Option<String>| {
-            colour
-                .as_deref()
-                .map_or(TermColour::Default, convert)
-                .to_ratatui()
-        };
+        let c = |colour: &Option<String>| colour.as_deref().map_or(TermColour::Default, convert);
         Theme {
             title: c(&self.title.fg),
             chart: c(&self.chart.fg),
@@ -183,18 +177,18 @@ mod tests {
     #[test]
     fn parallax_resolves_like_blessed() {
         let theme = Theme::by_name(DEFAULT_THEME).unwrap();
-        assert_eq!(theme.title, Color::Indexed(135)); // #a537fd
-        assert_eq!(theme.chart_border, Color::Indexed(43)); // #00ebbe
-        assert_eq!(theme.table, Color::Reset); // "fg"
-        assert_eq!(theme.selected_bg, Color::Indexed(135));
-        assert_eq!(theme.selected_fg, Color::Reset);
-        assert_eq!(theme.item_bg, Color::Reset); // not set
+        assert_eq!(theme.title, TermColour::Indexed(135)); // #a537fd
+        assert_eq!(theme.chart_border, TermColour::Indexed(43)); // #00ebbe
+        assert_eq!(theme.table, TermColour::Default); // "fg"
+        assert_eq!(theme.selected_bg, TermColour::Indexed(135));
+        assert_eq!(theme.selected_fg, TermColour::Default);
+        assert_eq!(theme.item_bg, TermColour::Default); // not set
     }
 
     #[test]
-    fn named_colours_use_basic_sgr() {
+    fn named_colours_resolve_to_basic_indices() {
         let wizard = Theme::by_name("wizard").unwrap();
-        assert_eq!(wizard.chart_border, Color::Gray); // "white" is index 7
-        assert_eq!(wizard.item_bg, Color::Black); // #000000 is index 0
+        assert_eq!(wizard.chart_border, TermColour::Indexed(7)); // "white"
+        assert_eq!(wizard.item_bg, TermColour::Indexed(0)); // #000000
     }
 }

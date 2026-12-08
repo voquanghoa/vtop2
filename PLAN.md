@@ -12,13 +12,13 @@ Vocabulary: see [GLOSSARY.md](GLOSSARY.md). Decisions: see [docs/adr/](docs/adr)
 | Concern         | Choice                                                         |
 | --------------- | -------------------------------------------------------------- |
 | Terminal I/O    | `crossterm` (alternate screen, raw mode, mouse)                 |
-| Layout / render | `ratatui` (boxes, borders, labels, styled text)                 |
+| Layout / render | Port of blessed ([ADR 0007](docs/adr/0007-render-through-a-blessed-port.md)) painting into a `ratatui` buffer |
 | Charts          | Own drawille-style braille buffer ([ADR 0002](docs/adr/0002-own-braille-canvas.md)) |
 | Metrics         | `sysinfo` ([ADR 0001](docs/adr/0001-sysinfo-instead-of-ps.md))  |
-| Signals         | `nix` (`kill(pid, SIGTERM)`) ([ADR 0006](docs/adr/0006-kill-group-by-pid.md)) |
+| Signals, clock  | `libc` (`kill(pid, SIGTERM)`, `localtime_r`) ([ADR 0006](docs/adr/0006-kill-group-by-pid.md)) |
 | CLI             | `clap` (derive)                                                 |
 | Themes          | Original JSON files embedded with `include_str!`, parsed by `serde_json` |
-| Snapshot tests  | `ratatui::backend::TestBackend` + `insta`                       |
+| Fidelity tests  | Golden fixtures from the original code ([tools/reference](tools/reference)) |
 
 ## Module layout (single binary crate)
 
@@ -36,7 +36,8 @@ src/
   table.rs           Port of vtop drawTable (column dropping, padding)
   theme.rs           Theme model + 12 embedded themes
   colour.rs          Port of blessed's hex → xterm-256 matching (ADR 0004)
-  ui.rs              Header, charts, Process List, Footer geometry and widgets
+  blessed.rs         Port of blessed's text layout and painting (ADR 0007)
+  ui.rs              Header, charts, Process List, Footer: geometry and draw order
   input.rs           Key/mouse handling, `dd` detection, selection tracking
 themes/*.json        Copied unchanged from vtop (credited in NOTICE)
 tests/               Snapshot and unit tests
@@ -96,9 +97,9 @@ Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
 2. **Braille canvas and chart algorithm.** Port `drawChart` as a pure function from (history, size, Zoom Level) to lines. The port is checked character for character against golden fixtures produced by the original JavaScript ([tools/reference](tools/reference)), at every Zoom Level.
 3. **Sensors.** Implement the CPU, memory and process sensors as thin `sysinfo` wrappers around pure functions. Process grouping, Group CPU %, rounding and sorting are checked against fixtures produced by vtop's own `sensors/process.js`.
 4. **Themes and colour.** Embed the 12 themes. Port blessed's `colors.convert` (names, hex → xterm-256, and its match-cache quirk). Check it against fixtures produced by blessed itself, covering every theme colour plus an RGB grid.
-5. **Screen.** Build the Header, both charts, the Process List with `drawTable` column dropping, and the Footer, with exact geometry. Add snapshot tests at 80×24 and 120×40.
+5. **Screen.** Build the Header, both charts, the Process List with `drawTable` column dropping, and the Footer, with exact geometry, painted through a port of blessed ([ADR 0007](docs/adr/0007-render-through-a-blessed-port.md)). Every cell is compared with vtop's own `app.js` rendered by blessed at several sizes and with every theme ([tools/reference/screen.js](tools/reference/screen.js)).
 6. **Interaction.** Implement the keys, `dd` with PID-based Kill Group, selection tracking, the table pause after navigation, the mouse, resize and all CLI flags.
-7. **Fidelity pass.** Build a small reference harness from the original vtop (Node, outside the crate) that feeds it the same fixed data at the same sizes and dumps its screen. Compare the dumps with vtop2's snapshots. Then run the manual side-by-side checklist below for every theme.
+7. **Fidelity pass.** Extend the screen harness to scripted key presses (zoom, sort, navigation, scrolling) and resizes. Then run the manual side-by-side checklist below for every theme.
 
 ## Manual side-by-side checklist (per theme, Linux and macOS)
 

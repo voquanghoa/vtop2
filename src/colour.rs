@@ -11,9 +11,10 @@ use std::sync::LazyLock;
 use ratatui::style::Color;
 
 /// A resolved colour: a palette index, or the terminal's default colour.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum TermColour {
     /// The terminal's own foreground or background (blessed's `0x1ff`).
+    #[default]
     Default,
     Indexed(u8),
 }

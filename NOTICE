@@ -12,7 +12,8 @@ vtop2 also ports parts of two libraries vtop was built on, both MIT-licensed
   - drawille 1.1.0 (https://github.com/madbence/node-drawille): the braille
     canvas in src/braille.rs.
   - blessed 0.1.81 (https://github.com/chjj/blessed): the colour palette and
-    colour matching in src/colour.rs.
+    colour matching in src/colour.rs, and the text layout and painting rules
+    in src/blessed.rs.
 
 Bundled themes and their original authors (as credited in vtop):
   acid      lefoy

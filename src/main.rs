@@ -1,14 +1,13 @@
 mod app;
-// Not drawn on screen until the layout lands (PLAN.md phase 5).
-#[allow(dead_code)]
+mod blessed;
 mod braille;
-#[allow(dead_code)]
 mod chart;
 mod cli;
 mod colour;
-#[allow(dead_code, unused_imports)]
 mod sensors;
+mod table;
 mod theme;
+mod ui;
 
 use std::io;
 
@@ -38,7 +37,10 @@ fn main() -> io::Result<()> {
         execute!(io::stdout(), EnableMouseCapture)?;
     }
 
-    let result = App::new(&cli, theme).run(&mut terminal);
+    let result = match App::new(&cli, theme) {
+        Ok(app) => app.run(&mut terminal),
+        Err(err) => Err(io::Error::other(err.to_string())),
+    };
 
     if cli.mouse {
         let _ = execute!(io::stdout(), DisableMouseCapture);

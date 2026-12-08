@@ -7,6 +7,8 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use super::Platform;
 
 /// Which column orders the Process List. Always descending.
+// `c` / `m` arrive with keyboard handling (PLAN.md phase 6).
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortOrder {
     #[default]
@@ -141,10 +143,12 @@ impl ProcessSensor {
         })
     }
 
+    #[allow(dead_code)] // PLAN.md phase 6
     pub fn sort(&self) -> SortOrder {
         self.sort
     }
 
+    #[allow(dead_code)] // PLAN.md phase 6
     pub fn set_sort(&mut self, sort: SortOrder) {
         self.sort = sort;
     }

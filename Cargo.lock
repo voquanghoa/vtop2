@@ -1700,6 +1700,7 @@ name = "vtop2"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "libc",
  "ratatui",
  "serde",
  "serde_json",

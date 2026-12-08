@@ -1,0 +1,442 @@
+//! The screen: Header, CPU Chart, Memory Chart, Process List and Footer,
+//! built the way vtop's app.js built its blessed widgets: same geometry, same
+//! content, same drawing order.
+
+use crate::blessed::{Align, Attr, Element, Screen};
+use crate::chart::{self, History, ZoomLevel};
+use crate::colour::TermColour;
+use crate::table::{self, Table};
+use crate::theme::Theme;
+
+/// The project URL shown in the Footer.
+pub const PROJECT_URL: &str = "https://github.com/voquanghoa/vtop2";
+
+/// The Footer's key bindings, in vtop's order.
+const FOOTER_KEYS: [(&str, &str); 7] = [
+    ("dd", "Kill process"),
+    ("j", "Down"),
+    ("k", "Up"),
+    ("g", "Jump to top"),
+    ("G", "Jump to bottom"),
+    ("c", "Sort by CPU"),
+    ("m", "Sort by Mem"),
+];
+
+/// Everything the screen shows.
+pub struct ScreenModel<'a> {
+    pub theme: &'a Theme,
+    pub hostname: &'a str,
+    pub load_average: [f64; 3],
+    /// Local wall-clock time: hours, minutes, seconds.
+    pub clock: (u32, u32, u32),
+    pub cpu: &'a History,
+    pub memory: &'a History,
+    pub zoom: ZoomLevel,
+    /// Process List rows: Command, CPU %, Count, Memory %.
+    pub rows: &'a [[String; 4]],
+    /// Index of the selected row.
+    pub selected: usize,
+    /// Index of the first visible row.
+    pub scroll: usize,
+}
+
+/// Where each panel sits, in vtop's arithmetic (blessed floors percentages).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Layout {
+    pub cols: i32,
+    pub rows: i32,
+    /// Height of the CPU Chart box.
+    pub graph_height: i32,
+    /// Width of the Memory Chart box.
+    pub memory_width: i32,
+    /// Height of the Memory Chart and Process List boxes.
+    pub bottom_height: i32,
+    pub process_left: i32,
+    pub process_width: i32,
+}
+
+impl Layout {
+    pub fn new(cols: u16, rows: u16) -> Self {
+        let (cols, rows) = (i32::from(cols), i32::from(rows));
+        let graph_height = rows / 2;
+        let memory_width = cols / 2;
+        Layout {
+            cols,
+            rows,
+            graph_height,
+            memory_width,
+            bottom_height: graph_height - 2,
+            process_left: cols / 2,
+            process_width: cols - memory_width,
+        }
+    }
+
+    /// Rows the Process List can show at once.
+    pub fn list_height(&self) -> usize {
+        (self.bottom_height - 3).max(0) as usize
+    }
+
+    /// Characters per Process List row.
+    pub fn table_width(&self) -> usize {
+        (self.process_width - 3).max(0) as usize
+    }
+
+    fn cpu_canvas(&self) -> (usize, usize) {
+        canvas_size(self.cols, self.graph_height)
+    }
+
+    fn memory_canvas(&self) -> (usize, usize) {
+        canvas_size(self.memory_width, self.bottom_height)
+    }
+}
+
+/// vtop's canvas size for a bordered chart box: `(w - 3) * 2` by `(h - 2) * 4`.
+fn canvas_size(width: i32, height: i32) -> (usize, usize) {
+    (
+        ((width - 3) * 2).max(0) as usize,
+        ((height - 2) * 4).max(0) as usize,
+    )
+}
+
+/// The Process List text for the current layout.
+pub fn process_table(layout: &Layout, rows: &[[String; 4]]) -> Table {
+    table::draw_table(rows, layout.table_width())
+}
+
+pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
+    let layout = Layout::new(cols, rows);
+    let theme = model.theme;
+    let mut screen = Screen::new(cols, rows);
+    let border = |c: TermColour| Some(Attr::fg(c));
+
+    // Header: vtop appended the title, then the clock, then the load average.
+    let title = format!(" vtop2 for {} ", model.hostname);
+    Element {
+        left: 0,
+        top: 0,
+        width: title.chars().count() as i32,
+        height: 1,
+        style: Attr::fg(theme.title),
+        content: format!(
+            " {{bold}}vtop2{{/bold}}{{white-fg}} for {} ",
+            model.hostname
+        ),
+        ..Element::default()
+    }
+    .render(&mut screen);
+    let (h, m, s) = model.clock;
+    Element {
+        left: layout.cols - 9,
+        top: 0,
+        width: 9,
+        height: 1,
+        align: Align::Right,
+        content: format!("{h:02}:{m:02}:{s:02} "),
+        ..Element::default()
+    }
+    .render(&mut screen);
+    let [one, five, fifteen] = model.load_average.map(|v| to_fixed(v, 2));
+    Element {
+        // Math.floor(cols / 2 - 28 / 2)
+        left: (f64::from(layout.cols) / 2.0 - 14.0).floor() as i32,
+        top: 0,
+        height: 1,
+        shrink: true,
+        align: Align::Center,
+        content: format!("Load Average: {one} {five} {fifteen}"),
+        ..Element::default()
+    }
+    .render(&mut screen);
+
+    // Footer.
+    let mut footer = String::new();
+    for (key, action) in FOOTER_KEYS {
+        footer.push_str(&format!(
+            "  {{white-bg}}{{black-fg}}{key}{{/black-fg}}{{/white-bg}} {action}"
+        ));
+    }
+    footer.push_str("{|}");
+    footer.push_str(PROJECT_URL);
+    Element {
+        left: 0,
+        top: layout.rows - 1,
+        width: layout.cols,
+        height: 1,
+        style: Attr::fg(theme.footer),
+        content: footer,
+        ..Element::default()
+    }
+    .render(&mut screen);
+
+    // Memory Chart, then CPU Chart, then Process List: the order vtop's
+    // re-appends left them in.
+    let (w, h) = layout.memory_canvas();
+    let memory = Element {
+        left: 0,
+        top: layout.graph_height + 1,
+        width: layout.memory_width,
+        height: layout.bottom_height,
+        style: Attr::fg(theme.chart),
+        border: border(theme.chart_border),
+        content: chart_content(model.memory, model.zoom, w, h),
+        ..Element::default()
+    };
+    memory.render(&mut screen);
+    memory.label(" Memory Usage ").render(&mut screen);
+
+    let (w, h) = layout.cpu_canvas();
+    let cpu = Element {
+        left: 0,
+        top: 1,
+        width: layout.cols,
+        height: layout.graph_height,
+        style: Attr::fg(theme.chart),
+        border: border(theme.chart_border),
+        content: chart_content(model.cpu, model.zoom, w, h),
+        ..Element::default()
+    };
+    cpu.render(&mut screen);
+    cpu.label(" CPU Usage ").render(&mut screen);
+
+    let table = process_table(&layout, model.rows);
+    let processes = Element {
+        left: layout.process_left,
+        top: layout.graph_height + 1,
+        width: layout.process_width,
+        height: layout.bottom_height,
+        style: Attr::fg(theme.table),
+        border: border(theme.table_border),
+        content: table.title.clone(),
+        ..Element::default()
+    };
+    processes.render(&mut screen);
+
+    // The list sits under the header row, inside the border.
+    let list = Element {
+        left: processes.left + 1,
+        top: processes.top + 2,
+        width: layout.process_width - 2,
+        height: layout.list_height() as i32,
+        ..Element::default()
+    };
+    list.render(&mut screen);
+    for (i, line) in table.body.iter().enumerate().skip(model.scroll) {
+        let row = (i - model.scroll) as i32;
+        if row >= list.height {
+            break;
+        }
+        let (fg, bg) = if i == model.selected {
+            (theme.selected_fg, theme.selected_bg)
+        } else {
+            (theme.item_fg, theme.item_bg)
+        };
+        Element {
+            left: list.left,
+            top: list.top + row,
+            width: list.width,
+            height: 1,
+            style: Attr {
+                bold: false,
+                fg,
+                bg,
+            },
+            content: line.clone(),
+            ..Element::default()
+        }
+        .render(&mut screen);
+    }
+    processes.label(" Process List ").render(&mut screen);
+
+    screen
+}
+
+/// The chart box content vtop built: braille rows, with the current value
+/// spliced into the first row in white.
+fn chart_content(history: &History, zoom: ZoomLevel, width: usize, height: usize) -> String {
+    let Some(frame) = chart::render(history, zoom, width, height) else {
+        return String::new();
+    };
+    let mut content = String::new();
+    for (i, row) in frame.rows.iter().enumerate() {
+        content.push_str(row);
+        if i == 0 {
+            content.push_str(&format!("{{white-fg}}{}{{/white-fg}}", frame.percent));
+        }
+        content.push('\n');
+    }
+    content
+}
+
+/// JavaScript's `x.toFixed(digits)` for non-negative `x`.
+///
+/// Both languages round the exact binary value; they differ only on an exact
+/// tie, which happens when `x · 2^(digits+1)` is an odd integer. JavaScript
+/// rounds those up and Rust rounds them to even: `(0.125).toFixed(2)` is
+/// "0.13", while `format!("{:.2}", 0.125)` gives "0.12".
+pub fn to_fixed(x: f64, digits: u32) -> String {
+    let doubled = x * f64::from(2u32.pow(digits + 1));
+    let is_tie = doubled.fract() == 0.0 && doubled.rem_euclid(2.0) == 1.0;
+    if !is_tie {
+        return format!("{x:.*}", digits as usize);
+    }
+    let scale = 10u64.pow(digits);
+    let n = (x * scale as f64).ceil() as u64;
+    if digits == 0 {
+        n.to_string()
+    } else {
+        format!(
+            "{}.{:0width$}",
+            n / scale,
+            n % scale,
+            width = digits as usize
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn to_fixed_matches_javascript() {
+        assert_eq!(to_fixed(0.125, 2), "0.13");
+        assert_eq!(to_fixed(1.005, 2), "1.00"); // 1.005 is really 1.00499…
+        assert_eq!(to_fixed(0.5, 2), "0.50");
+        assert_eq!(to_fixed(12.25, 1), "12.3");
+        assert_eq!(to_fixed(2.0, 2), "2.00");
+    }
+
+    #[test]
+    fn layout_floors_percentages() {
+        let layout = Layout::new(81, 25);
+        assert_eq!(layout.graph_height, 12);
+        assert_eq!(layout.memory_width, 40);
+        assert_eq!(layout.process_width, 41);
+        assert_eq!(layout.bottom_height, 10);
+    }
+}
+
+/// Compares whole screens with vtop's own app.js running in blessed,
+/// generated by `tools/reference/screen.js` into `tests/fixtures/screen.json`.
+#[cfg(test)]
+mod reference_tests {
+    use super::*;
+    use serde_json::Value;
+
+    const FIXTURES: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/screen.json"
+    ));
+
+    fn decode(attr: u32) -> String {
+        let colour = |c: u32| {
+            if c == 0x1ff {
+                "-".to_owned()
+            } else {
+                c.to_string()
+            }
+        };
+        format!(
+            "{}f{}/b{}",
+            if attr >> 18 & 1 == 1 { "B" } else { "" },
+            colour(attr >> 9 & 0x1ff),
+            colour(attr & 0x1ff)
+        )
+    }
+
+    #[test]
+    fn matches_vtop_screens() {
+        let fixtures: Vec<Value> = serde_json::from_str(FIXTURES).unwrap();
+        assert!(!fixtures.is_empty());
+        let mut failures = Vec::new();
+        for fixture in &fixtures {
+            let name = fixture["name"].as_str().unwrap();
+            let cols = fixture["cols"].as_u64().unwrap() as u16;
+            let rows = fixture["rows"].as_u64().unwrap() as u16;
+            let theme = Theme::by_name(fixture["theme"].as_str().unwrap()).unwrap();
+            let history = |key: &str| {
+                let mut history = History::default();
+                for (i, v) in fixture[key].as_array().unwrap().iter().enumerate() {
+                    history.record(i as u64 + 1, v.as_u64().unwrap() as u8);
+                }
+                history
+            };
+            let (cpu, memory) = (history("cpu"), history("memory"));
+            let process_rows: Vec<[String; 4]> = fixture["processes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| {
+                    let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+                    [text(&p[0]), text(&p[1]), text(&p[2]), text(&p[3])]
+                })
+                .collect();
+            let load: Vec<f64> = fixture["loadAverage"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_f64().unwrap())
+                .collect();
+            let clock: Vec<u32> = fixture["clock"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_u64().unwrap() as u32)
+                .collect();
+
+            let model = ScreenModel {
+                theme: &theme,
+                hostname: fixture["hostname"].as_str().unwrap(),
+                load_average: [load[0], load[1], load[2]],
+                clock: (clock[0], clock[1], clock[2]),
+                cpu: &cpu,
+                memory: &memory,
+                zoom: ZoomLevel::default(),
+                rows: &process_rows,
+                selected: 0,
+                scroll: 0,
+            };
+            let screen = render(&model, cols, rows);
+
+            for y in 0..rows as usize {
+                let expected_text: Vec<char> =
+                    fixture["text"][y].as_str().unwrap().chars().collect();
+                let mut expected_attrs = Vec::new();
+                for run in fixture["attrs"][y].as_array().unwrap() {
+                    let (attr, n) = (
+                        run[0].as_u64().unwrap() as u32,
+                        run[1].as_u64().unwrap() as usize,
+                    );
+                    expected_attrs.extend(std::iter::repeat_n(attr, n));
+                }
+                let actual: Vec<(Attr, char)> = (0..cols as i32)
+                    .map(|x| screen.get(x, y as i32).unwrap())
+                    .collect();
+                let actual_text: String = actual.iter().map(|(_, c)| c).collect();
+                if actual_text != expected_text.iter().collect::<String>() {
+                    failures.push(format!(
+                        "{name} row {y} text\n  vtop:  {:?}\n  vtop2: {actual_text:?}",
+                        expected_text.iter().collect::<String>()
+                    ));
+                    continue;
+                }
+                if let Some(x) =
+                    (0..cols as usize).find(|&x| actual[x].0.packed() != expected_attrs[x])
+                {
+                    failures.push(format!(
+                        "{name} row {y} col {x} ({:?}): vtop {} vs vtop2 {}",
+                        actual[x].1,
+                        decode(expected_attrs[x]),
+                        decode(actual[x].0.packed())
+                    ));
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "{} mismatches:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+}
