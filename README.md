@@ -13,8 +13,9 @@ A graphical activity monitor for the command line, written in Rust.
 ## Features
 
 - Braille-dot charts of **CPU usage** and **memory usage**, with zoom
-- **Process list** grouped by command name, sortable by CPU or memory
-- Kill every process in a group with two keystrokes (`dd`)
+- **Process list** grouped by command name, sortable by any column, with
+  type-to-find and pause
+- Kill every process in a group with two keystrokes (`⌫⌫`)
 - Load average and a clock in the header
 - Twelve colour themes, all ported from vtop
 - Mouse support (click and scroll in the process list)
@@ -55,24 +56,24 @@ alias oldtop="/usr/bin/top"
 
 ## Keyboard shortcuts
 
-| Key               | Action                                 |
-| ----------------- | -------------------------------------- |
-| `↑` / `k`         | Move up the process list               |
-| `↓` / `j`         | Move down the process list             |
-| `g`               | Jump to the top of the list            |
-| `G`               | Jump to the bottom of the list         |
-| `c`               | Sort by CPU                            |
-| `m`               | Sort by memory                         |
-| `←` / `h`         | Zoom the charts in                     |
-| `→` / `l`         | Zoom the charts out                    |
-| `dd`              | Kill all processes in the selected group |
-| `Ctrl+U` / `Ctrl+D` | Move half a page up / down           |
-| `Ctrl+B` / `Ctrl+F` | Move a page up / down                |
-| `H` / `M` / `L`   | Top / middle / bottom of the view (as in vtop, `H`/`L` also zoom and `M` also sorts by memory) |
-| `t`               | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
-| `q`, `Esc`, `Ctrl+C` | Quit                                |
+| Key                 | Action                                          |
+| ------------------- | ----------------------------------------------- |
+| `↑` / `↓`           | Move up / down the process list                 |
+| `←` / `→`, `Home` / `End` | Jump to the top / bottom of the list      |
+| `PgUp` / `PgDn`     | Move a page up / down                           |
+| `Ctrl+U` / `Ctrl+D` | Move half a page up / down                      |
+| `Ctrl+B` / `Ctrl+F` | Move a page up / down                           |
+| `a`–`z`, `0`–`9`    | Find the next process starting with that letter (again to cycle; not `q`) |
+| `[` / `]`           | Sort by CPU / memory                            |
+| `⌫⌫` (or `Delete` twice) | Kill all processes in the selected group   |
+| `\|`                | Pause / resume the process list (shows `❚❚`)    |
+| `-` / `+`           | Zoom the charts out / in                        |
+| `\`                 | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
+| `?`                 | Show every key                                  |
+| `q`, `Esc`, `Ctrl+C` | Quit                                           |
 
-With a mouse, scroll or click in the process list.
+With a mouse, scroll or click in the process list, and click a column header
+to sort by it (click again to reverse; `▼`/`▲` marks the sorted column).
 
 ## Themes
 
@@ -83,7 +84,7 @@ With a mouse, scroll or click in the process list.
 vtop2 --theme nord
 ```
 
-Or press `t` while vtop2 runs: a Theme Picker lists the themes, `↑`/`↓`
+Or press `\` while vtop2 runs: a Theme Picker lists the themes, `↑`/`↓`
 (or the mouse) previews each one on the whole screen, `Enter` keeps it and
 `Esc` goes back.
 Applying a theme saves it, and vtop2 starts with it next time. `--theme`
@@ -107,15 +108,18 @@ fully busy. Tools such as Activity Monitor show up to 100% *per core*
 
 ### How does vtop2 differ from vtop?
 
-vtop2 matches vtop's screen and key bindings, with these deliberate changes:
+vtop2 matches vtop's screen, with these deliberate changes:
 
 - The memory chart is correct on macOS. In vtop it was miscalculated and sat near 0%.
-- `dd` signals exactly the processes in the selected group. vtop ran `killall`
-  through a shell instead.
+- Its own keys (above): arrows move, letters find, `⌫⌫` kills, `[`/`]` sort.
+  vtop used vi-style letters (`j`/`k`, `g`/`G`, `dd`, `c`/`m`, `h`/`l`).
+- Killing signals exactly the processes in the selected group. vtop ran
+  `killall` through a shell instead.
 - Once you pick a row, the selection stays on that process group when the list re-sorts.
 - Resizing the terminal keeps the selection and lays the whole screen out again.
 - There is no `u` self-upgrade key yet.
-- `t` opens a Theme Picker (vtop had no way to change theme while running).
+- `\` opens a Theme Picker (vtop had no way to change theme while running),
+  `?` shows help, `|` pauses the process list, and any column can be sorted.
 - The seti and certs themes draw grey borders; vtop's black ones vanished on
   dark terminals.
 

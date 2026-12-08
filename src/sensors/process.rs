@@ -6,12 +6,81 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 use super::Platform;
 
-/// Which column orders the Process List. Always descending.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SortOrder {
-    #[default]
+/// A Process List column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortColumn {
+    Command,
     Cpu,
+    Count,
     Memory,
+}
+
+impl SortColumn {
+    /// Left to right, as the Process List shows them.
+    pub const ALL: [SortColumn; 4] = [Self::Command, Self::Cpu, Self::Count, Self::Memory];
+}
+
+/// Which column orders the Process List, and which way. vtop sorted by CPU
+/// or memory, descending; vtop2 can sort by any column either way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SortOrder {
+    pub column: SortColumn,
+    pub descending: bool,
+}
+
+impl Default for SortOrder {
+    fn default() -> Self {
+        Self::CPU
+    }
+}
+
+impl SortOrder {
+    /// `[`: busiest first, as vtop's default.
+    pub const CPU: SortOrder = SortOrder {
+        column: SortColumn::Cpu,
+        descending: true,
+    };
+    /// `]`: largest first.
+    pub const MEMORY: SortOrder = SortOrder {
+        column: SortColumn::Memory,
+        descending: true,
+    };
+
+    /// Clicking `column`'s header: the same column flips direction; another
+    /// column starts A–Z for Command, largest first for numbers.
+    pub fn clicked(self, column: SortColumn) -> SortOrder {
+        if column == self.column {
+            SortOrder {
+                column,
+                descending: !self.descending,
+            }
+        } else {
+            SortOrder {
+                column,
+                descending: column != SortColumn::Command,
+            }
+        }
+    }
+
+    fn compare(self, a: &ProcessGroup, b: &ProcessGroup) -> std::cmp::Ordering {
+        let ascending = match self.column {
+            SortColumn::Command => a.command.to_lowercase().cmp(&b.command.to_lowercase()),
+            SortColumn::Cpu => a.cpu.total_cmp(&b.cpu),
+            SortColumn::Count => a.count.cmp(&b.count),
+            SortColumn::Memory => a.memory.total_cmp(&b.memory),
+        };
+        if self.descending {
+            ascending.reverse()
+        } else {
+            ascending
+        }
+    }
+}
+
+/// Sorts `groups` by `sort`. Stable, like V8's `Array.prototype.sort`, so
+/// equal values keep the order the processes were listed in.
+pub fn sort_groups(groups: &mut [ProcessGroup], sort: SortOrder) {
+    groups.sort_by(|a, b| sort.compare(a, b));
 }
 
 /// One running process, as the process sensor sees it.
@@ -118,14 +187,7 @@ pub fn group(
         group.memory_percent = to_fixed_1(group.memory);
     }
 
-    // `sort_by` is stable, like V8's Array.prototype.sort.
-    groups.sort_by(|a, b| {
-        let (a, b) = match sort {
-            SortOrder::Cpu => (a.cpu, b.cpu),
-            SortOrder::Memory => (a.memory, b.memory),
-        };
-        b.total_cmp(&a)
-    });
+    sort_groups(&mut groups, sort);
     groups
 }
 
@@ -253,6 +315,69 @@ mod tests {
     }
 
     #[test]
+    fn every_column_sorts_both_ways() {
+        let row = |command: &str, cpu: f64, count: usize, memory: f64| ProcessGroup {
+            command: command.into(),
+            cpu_percent: String::new(),
+            count,
+            memory_percent: String::new(),
+            pids: Vec::new(),
+            cpu,
+            memory,
+        };
+        let groups = vec![
+            row("zsh", 1.0, 3, 0.5),
+            row("Finder", 3.0, 1, 0.1),
+            row("bash", 2.0, 2, 0.9),
+        ];
+        let order = |sort: SortOrder| {
+            let mut groups = groups.clone();
+            sort_groups(&mut groups, sort);
+            groups
+                .iter()
+                .map(|g| g.command.clone())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let by = |column, descending| SortOrder { column, descending };
+        assert_eq!(order(SortOrder::CPU), "Finder bash zsh");
+        assert_eq!(order(SortOrder::MEMORY), "bash zsh Finder");
+        // Command is case-insensitive.
+        assert_eq!(order(by(SortColumn::Command, false)), "bash Finder zsh");
+        assert_eq!(order(by(SortColumn::Command, true)), "zsh Finder bash");
+        assert_eq!(order(by(SortColumn::Count, true)), "zsh bash Finder");
+        assert_eq!(order(by(SortColumn::Cpu, false)), "zsh bash Finder");
+    }
+
+    #[test]
+    fn clicking_a_header_picks_or_flips_the_sort() {
+        let sort = SortOrder::CPU;
+        assert_eq!(
+            sort.clicked(SortColumn::Cpu),
+            SortOrder {
+                column: SortColumn::Cpu,
+                descending: false
+            }
+        );
+        assert_eq!(
+            sort.clicked(SortColumn::Command),
+            SortOrder {
+                column: SortColumn::Command,
+                descending: false
+            }
+        );
+        assert_eq!(
+            sort.clicked(SortColumn::Count),
+            SortOrder {
+                column: SortColumn::Count,
+                descending: true
+            }
+        );
+        let command = sort.clicked(SortColumn::Command);
+        assert!(command.clicked(SortColumn::Command).descending);
+    }
+
+    #[test]
     fn groups_keep_their_pids() {
         let groups = group(
             [
@@ -262,7 +387,7 @@ mod tests {
             ],
             Platform::Linux,
             1,
-            SortOrder::Cpu,
+            SortOrder::CPU,
         );
         assert_eq!(groups[0].command, "a");
         assert_eq!(groups[0].pids, vec![1, 3]);
@@ -331,8 +456,8 @@ mod reference_tests {
                 _ => Platform::Linux,
             };
             let sort = match fixture["sort"].as_str().unwrap() {
-                "mem" => SortOrder::Memory,
-                _ => SortOrder::Cpu,
+                "mem" => SortOrder::MEMORY,
+                _ => SortOrder::CPU,
             };
             let cores = fixture["cores"].as_u64().unwrap() as usize;
             let processes = fixture["processes"]

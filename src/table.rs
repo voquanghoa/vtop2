@@ -14,13 +14,16 @@ pub struct Table {
     pub body: Vec<String>,
     /// Width of the Command column, which `dd` reads the group name from.
     pub command_width: usize,
+    /// Each shown column's character span in a row, left to right.
+    pub spans: Vec<std::ops::Range<usize>>,
 }
 
 /// Lays out `rows` (one value per column in [`COLUMNS`]) in `width`
-/// characters. Every column but Command is as wide as its title plus padding,
-/// and Command takes the rest. While Command would be narrower than 12, the
-/// right-most remaining column is dropped.
-pub fn draw_table(rows: &[[String; 4]], width: usize) -> Table {
+/// characters under `titles` (the column names, plus vtop2's sort arrow).
+/// Every column but Command is as wide as its title plus padding, and Command
+/// takes the rest. While Command would be narrower than 12, the right-most
+/// remaining column is dropped.
+pub fn draw_table(rows: &[[String; 4]], width: usize, titles: &[String; 4]) -> Table {
     let padding = if width > 80 {
         3
     } else if width > 50 {
@@ -42,7 +45,7 @@ pub fn draw_table(rows: &[[String; 4]], width: usize) -> Table {
                 lengths[0] = command.max(0) as usize;
                 used = (used as isize + command) as usize;
             } else {
-                lengths[column] = COLUMNS[column].len() + padding;
+                lengths[column] = titles[column].chars().count() + padding;
                 used += lengths[column];
             }
         }
@@ -62,7 +65,7 @@ pub fn draw_table(rows: &[[String; 4]], width: usize) -> Table {
     let mut title = String::from("{bold}");
     for column in 0..shown {
         // The header is padded but never cut.
-        title.push_str(&cell(COLUMNS[column], lengths[column]));
+        title.push_str(&cell(&titles[column], lengths[column]));
     }
     title.push_str("{/bold}\n");
 
@@ -80,10 +83,17 @@ pub fn draw_table(rows: &[[String; 4]], width: usize) -> Table {
         })
         .collect();
 
+    let mut spans = Vec::new();
+    let mut start = 0;
+    for length in &lengths[..shown] {
+        spans.push(start..start + length);
+        start += length;
+    }
     Table {
         title,
         body,
         command_width: lengths[0],
+        spans,
     }
 }
 
@@ -91,13 +101,17 @@ pub fn draw_table(rows: &[[String; 4]], width: usize) -> Table {
 mod tests {
     use super::*;
 
+    fn titles() -> [String; 4] {
+        COLUMNS.map(String::from)
+    }
+
     fn row(command: &str) -> [String; 4] {
         [command.into(), "12.5".into(), "31".into(), "28.4".into()]
     }
 
     #[test]
     fn all_columns_fit_on_a_wide_table() {
-        let table = draw_table(&[row("Google Chrome Helper")], 37);
+        let table = draw_table(&[row("Google Chrome Helper")], 37, &titles());
         assert_eq!(
             table.title,
             "{bold} Command         CPU % Count Memory %{/bold}\n"
@@ -111,14 +125,14 @@ mod tests {
 
     #[test]
     fn narrow_tables_drop_columns_from_the_right() {
-        let table = draw_table(&[row("Google Chrome")], 20);
+        let table = draw_table(&[row("Google Chrome")], 20, &titles());
         assert_eq!(table.title, "{bold} Command       CPU %{/bold}\n");
         assert_eq!(table.body, vec![" Google Chrome 12.5 ".to_owned()]);
     }
 
     #[test]
     fn padding_grows_with_width() {
-        let table = draw_table(&[], 81);
+        let table = draw_table(&[], 81, &titles());
         assert!(table.title.contains(" CPU %   "));
     }
 }

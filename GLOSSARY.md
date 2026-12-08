@@ -50,10 +50,18 @@ _Avoid_: process, app
 The summed CPU usage of a Process Group as a share of the whole machine, where 100% means every core is fully busy.
 
 **Sort Order**:
-Which column orders the Process List: CPU or memory, always descending.
+Which column orders the Process List (Command, CPU %, Count or Memory %) and in which direction.
 
 ### Actions
 
 **Kill Group**:
 Sending a terminate signal to every process in the selected Process Group.
 _Avoid_: killall, kill process
+
+**Find**:
+Selecting the next Process Group whose name starts with a typed letter or digit.
+_Avoid_: search, filter
+
+**Pause**:
+Freezing the Process List's rows while the charts keep updating.
+_Avoid_: freeze, hold

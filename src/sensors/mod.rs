@@ -12,7 +12,7 @@ use std::time::Duration;
 
 pub use cpu::CpuSensor;
 pub use memory::MemorySensor;
-pub use process::{ProcessGroup, ProcessSensor, SortOrder};
+pub use process::{ProcessGroup, ProcessSensor, SortColumn, SortOrder, sort_groups};
 
 /// How often vtop polled each sensor.
 pub const CPU_POLL_INTERVAL: Duration = Duration::from_millis(200);

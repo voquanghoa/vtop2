@@ -39,10 +39,11 @@ src/
   colour.rs          Port of blessed's hex → xterm-256 matching (ADR 0004)
   blessed.rs         Port of blessed's text layout and painting (ADR 0007)
   ui.rs              Header, charts, Process List, Footer: geometry and draw order
-  input.rs           Keys and mouse → Actions, in vtop's handler order, `dd`
+  input.rs           Keys and mouse → Actions (vtop2's own key map, ADR 0009)
   list.rs            Port of blessed's List selection and scrolling
   picker.rs          Theme Picker state and popup geometry (not in vtop)
   config.rs          Config file: the saved theme (not in vtop)
+  help.rs            The `?` help popup's text and geometry (not in vtop)
 themes/*.json        Copied from vtop (credited in NOTICE); seti/certs borders changed
 tests/               Snapshot and unit tests
 ```
@@ -76,7 +77,7 @@ The details below must be reproduced exactly.
 
 **Timing:** draw every `--update-interval` ms (default 300). The CPU and memory sensors poll every 200 ms and processes every 2000 ms. The header clock and load average update every 1 s.
 
-**Keys:** vtop's own handler runs first, then the Process List's blessed bindings (`keys: true, vi: true`), so one key can do both:
+**Keys (vtop's; vtop2 replaced them, see [ADR 0009](docs/adr/0009-own-key-bindings.md)):** vtop's own handler runs first, then the Process List's blessed bindings (`keys: true, vi: true`), so one key can do both:
 - `q`, `Esc` and `Ctrl+C` quit.
 - `c` and `m` switch the Sort Order, re-poll, and select the first row 200 ms later.
 - `dd` performs a Kill Group.
@@ -96,7 +97,7 @@ The details below must be reproduced exactly.
 | macOS memory computed with `^` (XOR) and the wrong units | Used/total memory from `sysinfo`       | Bug ([ADR 0001](docs/adr/0001-sysinfo-instead-of-ps.md)) |
 | `dd` runs `killall "<name>"` through a shell     | SIGTERM to the group's PIDs            | Security ([ADR 0006](docs/adr/0006-kill-group-by-pid.md)) |
 | Selection sticks to the row index                | Once chosen, selection follows the Process Group | Prevents killing the wrong group ([ADR 0005](docs/adr/0005-selection-follows-process-group.md)) |
-| `Ctrl+D` counts as the `d` of `dd`               | Only plain `d` presses form `dd`       | `Ctrl+D` (half page down) twice killed a group |
+| `dd` kills (and `Ctrl+D` counted as its `d`)     | `⌫⌫` kills                             | [ADR 0009](docs/adr/0009-own-key-bindings.md); vtop's `Ctrl+D` twice killed a group |
 | `dd` on macOS's `kernel_task` (PID 0)            | PID 0 is never signalled               | `kill(0, …)` would signal vtop2's own process group |
 | Resize: Footer and load average stay where they were, selection resets | Everything is laid out again, selection kept | Bug |
 | npm update check, `u` key, upgrade banner        | Removed for now                        | No release channel yet (issue) |
@@ -111,16 +112,30 @@ The details below must be reproduced exactly.
 Added after 1.0 parity, as the project's own features. The vtop fixtures do
 not cover them, so they have their own tests.
 
-- **Theme Picker** (`t`): a centred popup listing the bundled themes, in the
+- **Own key bindings** ([ADR 0009](docs/adr/0009-own-key-bindings.md)):
+  `↑`/`↓` move; `←`/`→`, `Home`/`End` jump to the top/bottom; `PgUp`/`PgDn`
+  page (`Ctrl+U/D/B/F` stay); letters and digits find the next process
+  starting with that character, case-insensitive, cycling (`q` still quits);
+  `⌫⌫` or `Delete` twice kills; `[`/`]` sort by CPU/memory; `-`/`+` zoom;
+  `\` Theme Picker; `|` pause; `?` help. The Footer reads
+  `⌫⌫ Kill  ↑↓ Move  ←→ Top/Bottom  [ CPU  ] Mem  | Pause  \ Theme  ? Help`.
+- **Sort by any column:** clicking a header sorts by it (Command A–Z first,
+  numbers largest first) and clicking again reverses it; `▼`/`▲` follows the
+  sorted column's name.
+- **Pause** (`|`): the Process List stops updating while the charts go on;
+  `❚❚` follows its label (`⏸` can render two cells wide). Sorting while
+  paused re-sorts the frozen rows.
+- **Help** (`?`): a centred popup listing the keys (not mouse actions), closed by `Esc`, `?`,
+  `q`, `Enter` or a click.
+- **Theme Picker** (`\`): a centred popup listing the bundled themes, in the
   Process List's border and item colours, with `Enter Apply` and `Esc Cancel`
-  buttons styled like the Footer's keys. `↑`/`↓`/`j`/`k`/`g`/`G` (or the
+  buttons styled like the Footer's keys. `↑`/`↓`/`←`/`→`/`Home`/`End` (or the
   mouse wheel, or a click on a theme) move and preview the theme on the whole
   screen. `Enter` or clicking Apply keeps it, and `Esc` or clicking Cancel
   restores the previous one. While it is open it takes every key except
-  `Ctrl+C`, so `dd` and `q` cannot fire. Applying saves the theme to the
+  `Ctrl+C`, so `⌫⌫` and `q` cannot fire. Applying saves the theme to the
   config file, so vtop2 starts with it next time; `--theme` still wins
-  ([ADR 0008](docs/adr/0008-config-file.md)). The Footer
-  lists `t Theme` after vtop's keys.
+  ([ADR 0008](docs/adr/0008-config-file.md)).
 - **Visible borders in seti and certs**: their theme files drew borders in
   black (`#000000`), invisible on dark terminals. vtop2 uses grey
   (`#6d6d6d`, which blessed rounds to 242). `#4e4e4e` would not work: blessed's
@@ -148,8 +163,8 @@ Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
 - [ ] Narrowing the terminal drops columns at the same widths as vtop.
 - [ ] The Footer key styling and the right-aligned URL match.
 - [ ] Resizing keeps the chart history and the selection.
-- [ ] `c`/`m` sorting, `g`/`G`, `j`/`k` and the mouse behave the same.
-- [ ] `dd` terminates the group, and no other processes.
+- [ ] Sorting, moving and the mouse behave the same (vtop's `c`/`m`, `g`/`G`, `j`/`k`, `h`/`l` are vtop2's `[`/`]`, `←`/`→`, `↑`/`↓`, `+`/`-`).
+- [ ] `⌫⌫` terminates the group, and no other processes.
 
 ## Deferred (GitHub issues)
 

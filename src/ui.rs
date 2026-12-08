@@ -5,25 +5,30 @@
 use crate::blessed::{Align, Attr, Element, Screen};
 use crate::chart::{self, History, ZoomLevel};
 use crate::colour::TermColour;
+use crate::help;
 use crate::picker;
+use crate::sensors::{SortColumn, SortOrder};
 use crate::table::{self, Table};
 use crate::theme::{self as themes, Theme};
 
 /// The project URL shown in the Footer.
 pub const PROJECT_URL: &str = "https://github.com/voquanghoa/vtop2";
 
-/// The Footer's key bindings, in vtop's order, then vtop2's own.
+/// The Footer's key bindings, most important first (vtop2's own keys,
+/// docs/adr/0009-own-key-bindings.md).
 const FOOTER_KEYS: [(&str, &str); 8] = [
-    ("dd", "Kill process"),
-    ("j", "Down"),
-    ("k", "Up"),
-    ("g", "Jump to top"),
-    ("G", "Jump to bottom"),
-    ("c", "Sort by CPU"),
-    ("m", "Sort by Mem"),
-    // Not in vtop: the Theme Picker.
-    ("t", "Theme"),
+    ("⌫⌫", "Kill"),
+    ("↑↓", "Move"),
+    ("←→", "Top/Bottom"),
+    ("[", "CPU"),
+    ("]", "Mem"),
+    ("|", "Pause"),
+    ("\\", "Theme"),
+    ("?", "Help"),
 ];
+
+/// Shown after the Process List's label while it is paused.
+pub const PAUSED_ICON: &str = "❚❚";
 
 /// Everything the screen shows.
 pub struct ScreenModel<'a> {
@@ -43,6 +48,12 @@ pub struct ScreenModel<'a> {
     pub scroll: usize,
     /// The Theme Picker popup, while it is open.
     pub picker: Option<PickerView>,
+    /// The column and direction the Process List is sorted by.
+    pub sort: SortOrder,
+    /// The Process List is frozen.
+    pub paused: bool,
+    /// The help popup is open.
+    pub help: bool,
 }
 
 /// The Theme Picker's list: which theme is selected, which is shown first.
@@ -121,8 +132,27 @@ fn canvas_size(width: i32, height: i32) -> (usize, usize) {
 }
 
 /// The Process List text for the current layout.
-pub fn process_table(layout: &Layout, rows: &[[String; 4]]) -> Table {
-    table::draw_table(rows, layout.table_width())
+pub fn process_table(layout: &Layout, rows: &[[String; 4]], sort: SortOrder) -> Table {
+    table::draw_table(rows, layout.table_width(), &column_titles(sort))
+}
+
+/// The column names, with an arrow on the one the list is sorted by.
+pub fn column_titles(sort: SortOrder) -> [String; 4] {
+    let mut titles = table::COLUMNS.map(String::from);
+    let column = SortColumn::ALL
+        .iter()
+        .position(|c| *c == sort.column)
+        .expect("every column is listed");
+    titles[column].push_str(if sort.descending { " ▼" } else { " ▲" });
+    titles
+}
+
+/// The column under a click `x` characters into the Process List's header.
+pub fn header_column(layout: &Layout, sort: SortOrder, x: i32) -> Option<SortColumn> {
+    let x = usize::try_from(x).ok()?;
+    let table = process_table(layout, &[], sort);
+    let index = table.spans.iter().position(|span| span.contains(&x))?;
+    Some(SortColumn::ALL[index])
 }
 
 pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
@@ -220,7 +250,7 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     cpu.render(&mut screen);
     cpu.label(" CPU Usage ").render(&mut screen);
 
-    let table = process_table(&layout, model.rows);
+    let table = process_table(&layout, model.rows, model.sort);
     let processes = Element {
         left: layout.process_left,
         top: layout.graph_height + 1,
@@ -267,12 +297,75 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         }
         .render(&mut screen);
     }
-    processes.label(" Process List ").render(&mut screen);
+    if model.paused {
+        processes
+            .label(&format!(" Process List {PAUSED_ICON} "))
+            .render(&mut screen);
+    } else {
+        processes.label(" Process List ").render(&mut screen);
+    }
 
     if let Some(view) = model.picker {
         render_picker(&mut screen, theme, view, cols, rows);
     }
+    if model.help {
+        render_help(&mut screen, theme, cols, rows);
+    }
     screen
+}
+
+/// A Footer-style button: the key in a chip, then what it does.
+fn chip((key, action): (&str, &str)) -> String {
+    format!("{{white-bg}}{{black-fg}} {key} {{/black-fg}}{{/white-bg}} {action}")
+}
+
+/// The help popup, on top of everything, in the Process List's colours.
+fn render_help(screen: &mut Screen, theme: &Theme, cols: u16, rows: u16) {
+    let (left, top, width, height) = help::area(cols, rows);
+    let popup = Element {
+        left,
+        top,
+        width,
+        height,
+        style: Attr::fg(theme.table),
+        border: Some(Attr::fg(theme.table_border)),
+        ..Element::default()
+    };
+    popup.render(screen);
+    for (row, (keys, text)) in help::LINES.iter().enumerate() {
+        let y = top + 1 + row as i32;
+        if y >= top + height - 1 {
+            break;
+        }
+        Element {
+            left: left + 2,
+            top: y,
+            width: width - 4,
+            height: 1,
+            style: Attr::fg(theme.table),
+            content: format!(
+                "{{bold}}{keys:<width$}{{/bold}}{text}",
+                width = help::KEY_WIDTH
+            ),
+            ..Element::default()
+        }
+        .render(screen);
+    }
+    let close = chip(help::CLOSE);
+    let close_width = (help::CLOSE.0.chars().count() + help::CLOSE.1.chars().count() + 3) as i32;
+    if height >= 5 {
+        Element {
+            left: left + (width - close_width) / 2,
+            top: top + height - 2,
+            width: close_width,
+            height: 1,
+            style: Attr::fg(theme.table),
+            content: close,
+            ..Element::default()
+        }
+        .render(screen);
+    }
+    popup.label(" Help ").render(screen);
 }
 
 /// The Theme Picker, on top of everything, in the theme it previews: the
@@ -314,16 +407,14 @@ fn render_picker(screen: &mut Screen, theme: &Theme, view: PickerView, cols: u16
         .render(screen);
     }
     if let Some((y, apply, cancel)) = picker::buttons(cols, rows) {
-        for ((key, action), span) in [(picker::APPLY, apply), (picker::CANCEL, cancel)] {
+        for (button, span) in [(picker::APPLY, apply), (picker::CANCEL, cancel)] {
             Element {
                 left: span.start,
                 top: y,
                 width: span.end - span.start,
                 height: 1,
                 style: Attr::fg(theme.table),
-                content: format!(
-                    "{{white-bg}}{{black-fg}} {key} {{/black-fg}}{{/white-bg}} {action}"
-                ),
+                content: chip(button),
                 ..Element::default()
             }
             .render(screen);

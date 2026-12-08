@@ -1,6 +1,8 @@
-//! Keyboard and mouse handling, in vtop's order: first vtop's own keypress
-//! handler (quit, `dd`, sort, zoom), then the Process List's blessed key
-//! bindings (`keys: true, vi: true`).
+//! Keyboard and mouse handling: what each key and click asks for.
+//!
+//! vtop2's own key map (docs/adr/0009-own-key-bindings.md): arrows and
+//! paging keys move, punctuation and `⌫` act, and letters and digits find a
+//! process by its first character.
 
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -12,20 +14,27 @@ use crate::sensors::SortOrder;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Quit,
-    /// The first `d` of `dd`: keep the selection on its Process Group, so the
-    /// second `d` kills the group that was selected.
+    /// The first `⌫` of `⌫⌫`: keep the selection on its Process Group, so
+    /// the second `⌫` kills the group that was selected.
     HoldSelection,
     /// Kill Group: terminate every process in the selected Process Group.
     KillGroup,
     Sort(SortOrder),
+    /// A click on the Process List's header row, this many characters from
+    /// the left of the table.
+    HeaderClick(i32),
     ZoomIn,
     ZoomOut,
     List(ListCommand),
-    /// `t`: open the Theme Picker (not in vtop).
+    /// Select the next Process Group whose name starts with this character.
+    Find(char),
+    /// Freeze or resume the Process List.
+    TogglePause,
     OpenThemePicker,
+    OpenHelp,
 }
 
-/// Process List movements, as blessed's list bindings define them.
+/// Process List movements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListCommand {
     /// Move the selection by this many rows.
@@ -38,123 +47,59 @@ pub enum ListCommand {
     HalfPageDown,
     PageUp,
     PageDown,
-    /// `H`: the first visible row.
-    ViewTop,
-    /// `M`: the middle of the view.
-    ViewMiddle,
-    /// `L`: the last visible row.
-    ViewBottom,
 }
 
-/// A key as blessed named it: lower-case name plus modifiers.
-struct Key {
-    name: String,
-    shift: bool,
-    ctrl: bool,
-}
-
-impl Key {
-    fn from_event(event: KeyEvent) -> Option<Key> {
-        let ctrl = event.modifiers.contains(KeyModifiers::CONTROL);
-        let mut shift = event.modifiers.contains(KeyModifiers::SHIFT);
-        let name = match event.code {
-            KeyCode::Char(c) => {
-                shift |= c.is_ascii_uppercase();
-                c.to_ascii_lowercase().to_string()
-            }
-            KeyCode::Up => "up".into(),
-            KeyCode::Down => "down".into(),
-            KeyCode::Left => "left".into(),
-            KeyCode::Right => "right".into(),
-            KeyCode::Esc => "escape".into(),
-            KeyCode::Enter => "enter".into(),
-            _ => return None,
-        };
-        Some(Key { name, shift, ctrl })
-    }
-
-    fn is(&self, name: &str) -> bool {
-        self.name == name
-    }
-}
-
-/// Keyboard state: vtop remembered the previous key for `dd`.
+/// Keyboard state: the previous key, for `⌫⌫`.
 #[derive(Debug, Default)]
 pub struct Input {
-    last_was_d: bool,
+    last_was_delete: bool,
 }
 
 impl Input {
-    /// The actions for one key press, in the order vtop performed them.
+    /// The actions for one key press.
     pub fn key(&mut self, event: KeyEvent) -> Vec<Action> {
-        let Some(key) = Key::from_event(event) else {
-            self.last_was_d = false;
-            return Vec::new();
-        };
-        let mut actions = Vec::new();
-
-        // vtop's handler.
-        if key.is("q") || key.is("escape") || (key.is("c") && key.ctrl) {
-            return vec![Action::Quit];
-        }
-        // vtop2's own key, unused by vtop and by blessed's list.
-        if key.is("t") && !key.ctrl {
-            self.last_was_d = false;
-            return vec![Action::OpenThemePicker];
-        }
-        // vtop matched on the key name alone, so Ctrl+D (half a page down)
-        // could also arm or fire `dd`. vtop2 only counts plain `d` presses.
-        let plain_d = key.is("d") && !key.ctrl;
-        if self.last_was_d && plain_d {
-            actions.push(Action::KillGroup);
-        } else if plain_d {
-            actions.push(Action::HoldSelection);
-        }
-        if key.is("c") {
-            actions.push(Action::Sort(SortOrder::Cpu));
-        }
-        if key.is("m") {
-            actions.push(Action::Sort(SortOrder::Memory));
-        }
-        self.last_was_d = plain_d;
-        if key.is("left") || key.is("h") {
-            actions.push(Action::ZoomIn);
-        } else if key.is("right") || key.is("l") {
-            actions.push(Action::ZoomOut);
+        let ctrl = event.modifiers.contains(KeyModifiers::CONTROL);
+        let delete = matches!(event.code, KeyCode::Backspace | KeyCode::Delete) && !ctrl;
+        let kill = self.last_was_delete && delete;
+        self.last_was_delete = delete && !kill;
+        if delete {
+            return vec![if kill {
+                Action::KillGroup
+            } else {
+                Action::HoldSelection
+            }];
         }
 
-        // The Process List's bindings (the first match wins).
-        let list = if key.is("up") || key.is("k") {
-            Some(ListCommand::Move(-1))
-        } else if key.is("down") || key.is("j") {
-            Some(ListCommand::Move(1))
-        } else if key.is("u") && key.ctrl {
-            Some(ListCommand::HalfPageUp)
-        } else if key.is("d") && key.ctrl {
-            Some(ListCommand::HalfPageDown)
-        } else if key.is("b") && key.ctrl {
-            Some(ListCommand::PageUp)
-        } else if key.is("f") && key.ctrl {
-            Some(ListCommand::PageDown)
-        } else if key.is("h") && key.shift {
-            Some(ListCommand::ViewTop)
-        } else if key.is("m") && key.shift {
-            Some(ListCommand::ViewMiddle)
-        } else if key.is("l") && key.shift {
-            Some(ListCommand::ViewBottom)
-        } else if key.is("g") && !key.shift {
-            Some(ListCommand::First)
-        } else if key.is("g") && key.shift {
-            Some(ListCommand::Last)
-        } else {
-            None
+        let action = match event.code {
+            KeyCode::Char('c') if ctrl => Action::Quit,
+            KeyCode::Char('u') if ctrl => Action::List(ListCommand::HalfPageUp),
+            KeyCode::Char('d') if ctrl => Action::List(ListCommand::HalfPageDown),
+            KeyCode::Char('b') if ctrl => Action::List(ListCommand::PageUp),
+            KeyCode::Char('f') if ctrl => Action::List(ListCommand::PageDown),
+            _ if ctrl => return Vec::new(),
+            KeyCode::Esc | KeyCode::Char('q' | 'Q') => Action::Quit,
+            KeyCode::Up => Action::List(ListCommand::Move(-1)),
+            KeyCode::Down => Action::List(ListCommand::Move(1)),
+            KeyCode::Left | KeyCode::Home => Action::List(ListCommand::First),
+            KeyCode::Right | KeyCode::End => Action::List(ListCommand::Last),
+            KeyCode::PageUp => Action::List(ListCommand::PageUp),
+            KeyCode::PageDown => Action::List(ListCommand::PageDown),
+            KeyCode::Char('[') => Action::Sort(SortOrder::CPU),
+            KeyCode::Char(']') => Action::Sort(SortOrder::MEMORY),
+            KeyCode::Char('+' | '=') => Action::ZoomIn,
+            KeyCode::Char('-') => Action::ZoomOut,
+            KeyCode::Char('\\') => Action::OpenThemePicker,
+            KeyCode::Char('|') => Action::TogglePause,
+            KeyCode::Char('?') => Action::OpenHelp,
+            KeyCode::Char(c) if c.is_alphanumeric() => Action::Find(c),
+            _ => return Vec::new(),
         };
-        actions.extend(list.map(Action::List));
-        actions
+        vec![action]
     }
 
     /// The actions for a mouse event. `list` is the list's area (left, top,
-    /// width, height) and `base` its first visible row.
+    /// width, height), with the header row just above it, and `base` its
+    /// first visible row.
     pub fn mouse(
         &mut self,
         event: MouseEvent,
@@ -163,20 +108,25 @@ impl Input {
     ) -> Vec<Action> {
         let (left, top, width, height) = list;
         let (x, y) = (i32::from(event.column), i32::from(event.row));
-        let inside = x >= left && x < left + width && y >= top && y < top + height;
-        if !inside {
+        if x < left || x >= left + width || y < top - 1 || y >= top + height {
             return Vec::new();
+        }
+        let click = event.kind == MouseEventKind::Up(MouseButton::Left);
+        if y == top - 1 {
+            return if click {
+                vec![Action::HeaderClick(x - left)]
+            } else {
+                Vec::new()
+            };
         }
         match event.kind {
             // blessed's list: the wheel moves the selection by two rows.
             MouseEventKind::ScrollDown => vec![Action::List(ListCommand::Move(2))],
             MouseEventKind::ScrollUp => vec![Action::List(ListCommand::Move(-2))],
             // A click selects the row under the pointer.
-            MouseEventKind::Up(MouseButton::Left) => {
-                vec![Action::List(ListCommand::Select(
-                    base as i64 + i64::from(y - top),
-                ))]
-            }
+            _ if click => vec![Action::List(ListCommand::Select(
+                base as i64 + i64::from(y - top),
+            ))],
             _ => Vec::new(),
         }
     }
@@ -190,18 +140,20 @@ mod tests {
         input.key(KeyEvent::new(code, modifiers))
     }
 
+    fn key(input: &mut Input, code: KeyCode) -> Vec<Action> {
+        press(input, code, KeyModifiers::NONE)
+    }
+
     fn ch(input: &mut Input, c: char) -> Vec<Action> {
-        press(input, KeyCode::Char(c), KeyModifiers::NONE)
+        key(input, KeyCode::Char(c))
     }
 
     #[test]
     fn quit_keys() {
         let mut input = Input::default();
         assert_eq!(ch(&mut input, 'q'), vec![Action::Quit]);
-        assert_eq!(
-            press(&mut input, KeyCode::Esc, KeyModifiers::NONE),
-            vec![Action::Quit]
-        );
+        assert_eq!(ch(&mut input, 'Q'), vec![Action::Quit]);
+        assert_eq!(key(&mut input, KeyCode::Esc), vec![Action::Quit]);
         assert_eq!(
             press(&mut input, KeyCode::Char('c'), KeyModifiers::CONTROL),
             vec![Action::Quit]
@@ -209,70 +161,78 @@ mod tests {
     }
 
     #[test]
-    fn dd_kills_only_after_two_plain_ds_in_a_row() {
+    fn two_deletes_in_a_row_kill() {
         let mut input = Input::default();
-        assert_eq!(ch(&mut input, 'd'), vec![Action::HoldSelection]);
-        assert_eq!(ch(&mut input, 'd'), vec![Action::KillGroup]);
-        assert_eq!(ch(&mut input, 'd'), vec![Action::KillGroup]); // like vtop: ddd kills twice
-        ch(&mut input, 'j');
-        assert_eq!(ch(&mut input, 'd'), vec![Action::HoldSelection]);
-        let ctrl_d = press(&mut input, KeyCode::Char('d'), KeyModifiers::CONTROL);
-        assert_eq!(ctrl_d, vec![Action::List(ListCommand::HalfPageDown)]);
-        let ctrl_d = press(&mut input, KeyCode::Char('d'), KeyModifiers::CONTROL);
-        assert_eq!(ctrl_d, vec![Action::List(ListCommand::HalfPageDown)]);
+        assert_eq!(
+            key(&mut input, KeyCode::Backspace),
+            vec![Action::HoldSelection]
+        );
+        assert_eq!(key(&mut input, KeyCode::Backspace), vec![Action::KillGroup]);
+        // A third press starts over, so ⌫⌫⌫ kills once.
+        assert_eq!(
+            key(&mut input, KeyCode::Backspace),
+            vec![Action::HoldSelection]
+        );
+        assert_eq!(key(&mut input, KeyCode::Delete), vec![Action::KillGroup]);
+        key(&mut input, KeyCode::Delete);
+        key(&mut input, KeyCode::Down);
+        assert_eq!(
+            key(&mut input, KeyCode::Delete),
+            vec![Action::HoldSelection]
+        );
+        // Letters no longer arm anything: d d is a find.
+        assert_eq!(ch(&mut input, 'd'), vec![Action::Find('d')]);
+        assert_eq!(ch(&mut input, 'd'), vec![Action::Find('d')]);
     }
 
     #[test]
-    fn vtop_and_list_bindings_both_apply() {
+    fn arrows_and_paging_keys_move() {
         let mut input = Input::default();
+        let list = |c| vec![Action::List(c)];
+        assert_eq!(key(&mut input, KeyCode::Up), list(ListCommand::Move(-1)));
+        assert_eq!(key(&mut input, KeyCode::Down), list(ListCommand::Move(1)));
+        assert_eq!(key(&mut input, KeyCode::Left), list(ListCommand::First));
+        assert_eq!(key(&mut input, KeyCode::Home), list(ListCommand::First));
+        assert_eq!(key(&mut input, KeyCode::Right), list(ListCommand::Last));
+        assert_eq!(key(&mut input, KeyCode::End), list(ListCommand::Last));
+        assert_eq!(key(&mut input, KeyCode::PageUp), list(ListCommand::PageUp));
         assert_eq!(
-            ch(&mut input, 'j'),
-            vec![Action::List(ListCommand::Move(1))]
+            key(&mut input, KeyCode::PageDown),
+            list(ListCommand::PageDown)
         );
-        assert_eq!(
-            press(&mut input, KeyCode::Up, KeyModifiers::NONE),
-            vec![Action::List(ListCommand::Move(-1))]
-        );
-        assert_eq!(ch(&mut input, 'h'), vec![Action::ZoomIn]);
-        assert_eq!(ch(&mut input, 'l'), vec![Action::ZoomOut]);
-        assert_eq!(
-            press(&mut input, KeyCode::Left, KeyModifiers::NONE),
-            vec![Action::ZoomIn]
-        );
-        // Shift+H / Shift+L: vtop zoomed (it matched the name) and the list moved.
-        assert_eq!(
-            ch(&mut input, 'H'),
-            vec![Action::ZoomIn, Action::List(ListCommand::ViewTop)]
-        );
-        assert_eq!(
-            ch(&mut input, 'L'),
-            vec![Action::ZoomOut, Action::List(ListCommand::ViewBottom)]
-        );
-        // Shift+M sorted by memory and moved to the middle of the view.
-        assert_eq!(
-            ch(&mut input, 'M'),
-            vec![
-                Action::Sort(SortOrder::Memory),
-                Action::List(ListCommand::ViewMiddle)
-            ]
-        );
-        assert_eq!(ch(&mut input, 'c'), vec![Action::Sort(SortOrder::Cpu)]);
-        assert_eq!(ch(&mut input, 'g'), vec![Action::List(ListCommand::First)]);
-        assert_eq!(ch(&mut input, 'G'), vec![Action::List(ListCommand::Last)]);
+        let ctrl = |input: &mut Input, c| press(input, KeyCode::Char(c), KeyModifiers::CONTROL);
+        assert_eq!(ctrl(&mut input, 'u'), list(ListCommand::HalfPageUp));
+        assert_eq!(ctrl(&mut input, 'd'), list(ListCommand::HalfPageDown));
+        assert_eq!(ctrl(&mut input, 'b'), list(ListCommand::PageUp));
+        assert_eq!(ctrl(&mut input, 'f'), list(ListCommand::PageDown));
     }
 
     #[test]
-    fn t_opens_the_theme_picker() {
+    fn punctuation_keys() {
         let mut input = Input::default();
-        assert_eq!(ch(&mut input, 't'), vec![Action::OpenThemePicker]);
-        assert_eq!(ch(&mut input, 'T'), vec![Action::OpenThemePicker]);
-        ch(&mut input, 'd');
-        ch(&mut input, 't');
-        assert_eq!(ch(&mut input, 'd'), vec![Action::HoldSelection]); // t broke the dd
+        assert_eq!(ch(&mut input, '['), vec![Action::Sort(SortOrder::CPU)]);
+        assert_eq!(ch(&mut input, ']'), vec![Action::Sort(SortOrder::MEMORY)]);
+        assert_eq!(ch(&mut input, '+'), vec![Action::ZoomIn]);
+        assert_eq!(ch(&mut input, '='), vec![Action::ZoomIn]);
+        assert_eq!(ch(&mut input, '-'), vec![Action::ZoomOut]);
+        assert_eq!(ch(&mut input, '\\'), vec![Action::OpenThemePicker]);
+        assert_eq!(ch(&mut input, '|'), vec![Action::TogglePause]);
+        assert_eq!(ch(&mut input, '?'), vec![Action::OpenHelp]);
     }
 
     #[test]
-    fn mouse_wheel_and_click_inside_the_list_only() {
+    fn letters_and_digits_find_except_q() {
+        let mut input = Input::default();
+        assert_eq!(ch(&mut input, 'c'), vec![Action::Find('c')]);
+        assert_eq!(ch(&mut input, 'G'), vec![Action::Find('G')]);
+        assert_eq!(ch(&mut input, '7'), vec![Action::Find('7')]);
+        assert_eq!(ch(&mut input, 't'), vec![Action::Find('t')]);
+        assert_eq!(ch(&mut input, 'q'), vec![Action::Quit]);
+        assert_eq!(ch(&mut input, ' '), vec![]);
+    }
+
+    #[test]
+    fn mouse_inside_the_list_and_on_its_header() {
         let mut input = Input::default();
         let list = (41, 15, 38, 7);
         let at = |kind, column, row| MouseEvent {
@@ -281,6 +241,7 @@ mod tests {
             row,
             modifiers: KeyModifiers::NONE,
         };
+        let click = MouseEventKind::Up(MouseButton::Left);
         assert_eq!(
             input.mouse(at(MouseEventKind::ScrollDown, 50, 16), list, 0),
             vec![Action::List(ListCommand::Move(2))]
@@ -293,10 +254,19 @@ mod tests {
             input.mouse(at(MouseEventKind::ScrollDown, 10, 16), list, 0),
             vec![]
         );
-        let click = at(MouseEventKind::Up(MouseButton::Left), 50, 18);
         assert_eq!(
-            input.mouse(click, list, 4),
+            input.mouse(at(click, 50, 18), list, 4),
             vec![Action::List(ListCommand::Select(7))]
         );
+        // The header row sits just above the list.
+        assert_eq!(
+            input.mouse(at(click, 60, 14), list, 0),
+            vec![Action::HeaderClick(19)]
+        );
+        assert_eq!(
+            input.mouse(at(MouseEventKind::ScrollDown, 60, 14), list, 0),
+            vec![]
+        );
+        assert_eq!(input.mouse(at(click, 60, 13), list, 0), vec![]);
     }
 }

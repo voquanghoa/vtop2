@@ -73,7 +73,8 @@ function series (seed, length) {
 }
 
 // [name, cols, rows, theme, draw ticks, steps]. Each step happens right after
-// draw tick `tick`: `keys` presses keys, `mouse` sends a wheel or click at a
+// draw tick `tick`: `keys` presses vtop's keys (vtop2's tests press the
+// equivalent vtop2 keys: j/k → ↓/↑, g/G → Home/End, h/l → +/-, c/m → [/]), `mouse` sends a wheel or click at a
 // 0-based cell, `resize` changes the terminal size.
 const SCENARIOS = [
   ['80x24-parallax', 80, 24, 'parallax', 120],
@@ -86,26 +87,25 @@ const SCENARIOS = [
     { tick: 3, keys: ['j', 'j', 'j', 'down'] },
     { tick: 5, keys: ['k', 'G'] },
     { tick: 7, keys: ['g', 'C-d'] },
-    { tick: 9, keys: ['C-f', 'up', 'H'] },
-    { tick: 12, keys: ['L', 'C-b', 'j', 'j', 'M'] }
+    { tick: 9, keys: ['C-f', 'up'] },
+    { tick: 12, keys: ['C-b', 'j', 'j', 'm'] }
   ]],
-  // Fewer processes than rows: H/M/L and paging clamp to the items.
+  // Fewer processes than rows: paging clamps to the items.
   ['keys-short-list', 60, 40, 'nord', 20, [
     { tick: 2, keys: ['G'] },
     // Not Ctrl+U: blessed names it `u`, and vtop's `u` started a self-upgrade.
     { tick: 4, keys: ['C-b', 'up'] },
     { tick: 6, keys: ['C-f', 'k', 'k'] },
-    { tick: 8, keys: ['g', 'L'] },
-    { tick: 10, keys: ['H', 'C-d'] },
-    // `M` also sorts by memory, which re-selects the first row, so sort first.
+    { tick: 8, keys: ['g', 'C-f'] },
+    { tick: 10, keys: ['C-d'] },
     { tick: 12, keys: ['m'] },
-    { tick: 14, keys: ['j', 'j', 'j', 'j', 'j', 'M'] }
+    { tick: 14, keys: ['j', 'j', 'j', 'j', 'j'] }
   ]],
   ['keys-zoom', 100, 30, 'wizard', 120, [
     { tick: 40, keys: ['h', 'h'] },
     { tick: 80, keys: ['left', 'h', 'h'] },
     { tick: 100, keys: ['l', 'right'] },
-    { tick: 110, keys: ['j', 'j', 'L'] }
+    { tick: 110, keys: ['j', 'j'] }
   ]],
   ['keys-zoom-out', 100, 30, 'gruvbox', 200, [
     { tick: 150, keys: ['l', 'l', 'l', 'l', 'l'] }
@@ -195,10 +195,14 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
     interval: 2000,
     initialized: true,
     sort: 'cpu',
-    columns: ['Command', 'CPU %', 'Count', 'Memory %'],
+    columns: [],
     currentValue: [],
+    // vtop2 marks the sorted column's header with an arrow.
     poll () {
-      processPlugin.currentValue = SORTED[processPlugin.sort].map(([c, p, n, m]) => ({ 'Command': c, 'CPU %': p, 'Count': n, 'Memory %': m }))
+      const cpu = processPlugin.sort === 'cpu' ? 'CPU % ▼' : 'CPU %'
+      const mem = processPlugin.sort === 'mem' ? 'Memory % ▼' : 'Memory %'
+      processPlugin.columns = ['Command', cpu, 'Count', mem]
+      processPlugin.currentValue = SORTED[processPlugin.sort].map(([c, p, n, m]) => ({ 'Command': c, [cpu]: p, 'Count': n, [mem]: m }))
     }
   }
   processPlugin.poll()
@@ -227,7 +231,21 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
   substitute('{bold}vtop{/bold}', '{bold}vtop2{/bold}')
   substitute('` vtop for ${os.hostname()}', '` vtop2 for ${os.hostname()}')
   substitute("'{|}http://parall.ax/vtop'", "'{|}https://github.com/voquanghoa/vtop2'")
-  substitute("'m': 'Sort by Mem'", "'m': 'Sort by Mem',\n      't': 'Theme'")
+  // vtop2's own keys (docs/adr/0009-own-key-bindings.md).
+  substitute(`      'dd': 'Kill process',
+      'j': 'Down',
+      'k': 'Up',
+      'g': 'Jump to top',
+      'G': 'Jump to bottom',
+      'c': 'Sort by CPU',
+      'm': 'Sort by Mem'`, `      '⌫⌫': 'Kill',
+      '↑↓': 'Move',
+      '←→': 'Top/Bottom',
+      '[': 'CPU',
+      ']': 'Mem',
+      '|': 'Pause',
+      '\\\\': 'Theme',
+      '?': 'Help'`)
   // Resizing: the Footer stays at the bottom, the load average centred, and
   // the new Process List keeps the selection.
   substitute('top: program.rows - 1,', "top: '100%-1',")

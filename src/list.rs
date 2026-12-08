@@ -53,7 +53,6 @@ impl ListState {
 
     /// One of the list's key or mouse bindings, as blessed implemented it.
     pub fn apply(&mut self, command: ListCommand, visible: i64) {
-        let shown = visible.min(self.len);
         match command {
             ListCommand::Move(by) => self.move_by(by, visible),
             ListCommand::Select(row) => self.select(row, visible),
@@ -64,11 +63,6 @@ impl ListState {
             ListCommand::HalfPageDown => self.move_by(visible / 2, visible),
             ListCommand::PageUp => self.move_by(-visible, visible),
             ListCommand::PageDown => self.move_by(visible, visible),
-            ListCommand::ViewTop => self.move_by(self.base - self.selected, visible),
-            ListCommand::ViewMiddle => self.move_by(self.base + shown / 2 - self.selected, visible),
-            // blessed used `down(n)`, where `down(0)` moves by one, but `n`
-            // is at least 1 here: the selected row is always in view.
-            ListCommand::ViewBottom => self.move_by(self.base + shown - self.selected, visible),
         }
     }
 
@@ -146,20 +140,19 @@ mod tests {
     }
 
     #[test]
-    fn view_relative_commands() {
+    fn paging_commands() {
         let mut list = ListState::default();
         list.set_items(20, None, 5);
-        list.select(12, 5); // view shows rows 8..=12
-        list.apply(ListCommand::ViewTop, 5);
-        assert_eq!(list.selected(), 8);
-        list.apply(ListCommand::ViewMiddle, 5);
-        assert_eq!(list.selected(), 10);
-        list.apply(ListCommand::ViewBottom, 5);
-        assert_eq!(list.selected(), 13); // blessed's "one too far"
-        list.apply(ListCommand::HalfPageUp, 5);
-        assert_eq!(list.selected(), 11);
+        list.apply(ListCommand::PageDown, 5);
+        assert_eq!(list.selected(), 5);
+        list.apply(ListCommand::HalfPageDown, 5);
+        assert_eq!(list.selected(), 7);
         list.apply(ListCommand::Last, 5);
         assert_eq!(list.selected(), 19);
+        list.apply(ListCommand::HalfPageUp, 5);
+        assert_eq!(list.selected(), 17);
+        list.apply(ListCommand::PageUp, 5);
+        assert_eq!(list.selected(), 12);
         list.apply(ListCommand::First, 5);
         assert_eq!((list.selected(), list.base()), (0, 0));
     }

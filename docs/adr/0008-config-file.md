@@ -1,6 +1,6 @@
 # The Theme Picker saves to a TOML config file; --theme still wins
 
-vtop had no settings file: the theme came from `--theme` each run. vtop2's Theme Picker (`t`) saves the theme it applies to `config.toml` under `$XDG_CONFIG_HOME/vtop2/`, or `~/.config/vtop2/` when that variable is unset. macOS uses the same path rather than `~/Library/Application Support`, as most command-line tools do, so users can find it.
+vtop had no settings file: the theme came from `--theme` each run. vtop2's Theme Picker (`\`) saves the theme it applies to `config.toml` under `$XDG_CONFIG_HOME/vtop2/`, or `~/.config/vtop2/` when that variable is unset. macOS uses the same path rather than `~/Library/Application Support`, as most command-line tools do, so users can find it.
 
 At startup the theme is `--theme` if given, then the saved theme, then parallax. `--theme` overrides for one run without changing the saved theme. It is kept because vtop had it, and scripts and aliases use it. An unknown `--theme` still exits with vtop's message. A saved theme that is unknown or unreadable is ignored, because a bad file should never stop vtop2 from starting.
 

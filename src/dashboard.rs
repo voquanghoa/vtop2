@@ -11,9 +11,9 @@ use crate::chart::{History, ZoomLevel};
 use crate::input::{Action, Input, ListCommand};
 use crate::list::ListState;
 use crate::picker::{self, ThemePicker};
-use crate::sensors::{ProcessGroup, SortOrder};
+use crate::sensors::{ProcessGroup, SortOrder, sort_groups};
 use crate::theme::{self, Theme};
-use crate::ui::{Layout, PickerView, ScreenModel};
+use crate::ui::{self, Layout, PickerView, ScreenModel};
 
 /// Work only the App can do.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,8 +23,8 @@ pub enum Effect {
     Kill(ProcessGroup),
     /// Save this theme as the one to start with (the Theme Picker's Apply).
     SaveTheme(String),
-    /// Switch the Sort Order, re-poll, and call `select_first` 200 ms later
-    /// (only when the Sort Order actually changes, as in vtop).
+    /// Switch the sensor's Sort Order, re-poll, and call `select_first`
+    /// 200 ms later, as vtop did. Only sent when the Sort Order changes.
     Sort(SortOrder),
 }
 
@@ -36,6 +36,12 @@ pub struct Dashboard {
     theme_index: usize,
     /// The Theme Picker, while it is open.
     picker: Option<ThemePicker>,
+    /// The help popup is open.
+    help: bool,
+    /// The Process List's Sort Order, shown by the header arrow.
+    sort: SortOrder,
+    /// The Process List is frozen: draw ticks keep the old rows.
+    paused: bool,
     /// Draw ticks so far; each one records a Sample per chart.
     position: u64,
     cpu_history: History,
@@ -67,6 +73,9 @@ impl Dashboard {
             theme: Self::load(theme_index),
             theme_index,
             picker: None,
+            help: false,
+            sort: SortOrder::default(),
+            paused: false,
             position: 0,
             cpu_history: History::default(),
             memory_history: History::default(),
@@ -102,18 +111,60 @@ impl Dashboard {
         if let Some(sample) = memory {
             self.memory_history.record(self.position, sample);
         }
+        if self.paused {
+            return;
+        }
+        self.replace_groups(groups.map(<[ProcessGroup]>::to_vec));
+    }
+
+    /// blessed's `setItems` with new rows (or the same rows again), keeping
+    /// the selection on its Process Group once the user has chosen one.
+    fn replace_groups(&mut self, groups: Option<Vec<ProcessGroup>>) {
         let selected = self
             .groups
             .get(self.list.selected())
             .filter(|_| self.hold_selection)
             .map(|g| g.command.clone());
         if let Some(groups) = groups {
-            self.groups = groups.to_vec();
+            self.groups = groups;
         }
         self.rows = self.groups.iter().map(table_row).collect();
         let keep = selected.and_then(|name| self.groups.iter().position(|g| g.command == name));
         self.list
             .set_items(self.groups.len(), keep, self.visible_rows());
+    }
+
+    /// Selects the next Process Group after the selected one whose name
+    /// starts with `c`, ignoring case, wrapping around.
+    fn find(&mut self, c: char) {
+        let len = self.groups.len();
+        let start = self.list.selected();
+        let wanted: String = c.to_lowercase().collect();
+        let found = (1..=len).map(|step| (start + step) % len).find(|&i| {
+            self.groups[i]
+                .command
+                .chars()
+                .next()
+                .is_some_and(|first| first.to_lowercase().collect::<String>() == wanted)
+        });
+        if let Some(index) = found {
+            self.hold_selection = true;
+            self.list.select(index as i64, self.visible_rows());
+        }
+    }
+
+    /// Switches the Sort Order. While paused the frozen rows are re-sorted
+    /// here, as the sensor's fresh rows are not shown.
+    fn sort_by(&mut self, sort: SortOrder) -> Option<Effect> {
+        if sort == self.sort {
+            return None;
+        }
+        self.sort = sort;
+        if self.paused {
+            sort_groups(&mut self.groups, sort);
+            self.rows = self.groups.iter().map(table_row).collect();
+        }
+        Some(Effect::Sort(sort))
     }
 
     /// After a Sort Order change: select the first row, as vtop did 200 ms
@@ -124,6 +175,9 @@ impl Dashboard {
     }
 
     pub fn handle_event(&mut self, event: Event) -> Vec<Effect> {
+        if self.help {
+            return self.help_event(event);
+        }
         if self.picker.is_some() {
             return self.picker_event(event);
         }
@@ -152,6 +206,38 @@ impl Dashboard {
             .collect()
     }
 
+    /// The help popup closes on Esc, `?`, `q`, Enter or a click, and takes
+    /// every other key.
+    fn help_event(&mut self, event: Event) -> Vec<Effect> {
+        match event {
+            Event::Key(KeyEvent {
+                code,
+                modifiers,
+                kind: KeyEventKind::Press,
+                ..
+            }) => match code {
+                KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
+                    return vec![Effect::Quit];
+                }
+                KeyCode::Esc | KeyCode::Enter | KeyCode::Char('?' | 'q' | 'Q') => {
+                    self.help = false;
+                }
+                _ => {}
+            },
+            Event::Mouse(mouse)
+                if self.mouse && mouse.kind == MouseEventKind::Up(MouseButton::Left) =>
+            {
+                self.help = false;
+            }
+            Event::Resize(width, height) => {
+                self.size = (width, height);
+                self.list.resize(self.visible_rows());
+            }
+            _ => {}
+        }
+        Vec::new()
+    }
+
     /// While the Theme Picker is open it takes every key and click: nothing
     /// reaches the Process List, so `dd` cannot fire by accident.
     fn picker_event(&mut self, event: Event) -> Vec<Effect> {
@@ -170,10 +256,10 @@ impl Dashboard {
                 KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
                     return vec![Effect::Quit];
                 }
-                KeyCode::Up | KeyCode::Char('k') => ListCommand::Move(-1),
-                KeyCode::Down | KeyCode::Char('j') => ListCommand::Move(1),
-                KeyCode::Home | KeyCode::Char('g') => ListCommand::First,
-                KeyCode::End | KeyCode::Char('G') => ListCommand::Last,
+                KeyCode::Up => ListCommand::Move(-1),
+                KeyCode::Down => ListCommand::Move(1),
+                KeyCode::Left | KeyCode::Home => ListCommand::First,
+                KeyCode::Right | KeyCode::End => ListCommand::Last,
                 KeyCode::Enter => return self.close_picker(true),
                 KeyCode::Esc => return self.close_picker(false),
                 _ => return Vec::new(),
@@ -241,7 +327,15 @@ impl Dashboard {
                     .cloned()
                     .map(Effect::Kill);
             }
-            Action::Sort(sort) => return Some(Effect::Sort(sort)),
+            Action::Sort(sort) => return self.sort_by(sort),
+            Action::HeaderClick(x) => {
+                let layout = Layout::new(self.size.0, self.size.1);
+                let column = ui::header_column(&layout, self.sort, x)?;
+                return self.sort_by(self.sort.clicked(column));
+            }
+            Action::Find(c) => self.find(c),
+            Action::TogglePause => self.paused = !self.paused,
+            Action::OpenHelp => self.help = true,
             Action::ZoomIn => self.zoom.zoom_in(),
             Action::ZoomOut => self.zoom.zoom_out(),
             Action::List(command) => {
@@ -274,6 +368,9 @@ impl Dashboard {
             rows: &self.rows,
             selected: self.list.selected(),
             scroll: self.list.base(),
+            sort: self.sort,
+            paused: self.paused,
+            help: self.help,
         }
     }
 
@@ -296,6 +393,7 @@ fn table_row(group: &ProcessGroup) -> [String; 4] {
 mod tests {
     use super::*;
     use crate::colour::TermColour;
+    use crate::sensors::SortColumn;
     use crate::ui::render;
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 
@@ -329,11 +427,11 @@ mod tests {
     #[test]
     fn picker_previews_while_moving_and_enter_keeps_the_theme() {
         let mut dashboard = Dashboard::new("parallax", true, (80, 24));
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         assert!(dashboard.picker.is_some());
         press(&mut dashboard, KeyCode::Down); // seti
         assert_eq!(dashboard.theme, Theme::by_name("seti").unwrap());
-        press(&mut dashboard, KeyCode::Char('j')); // wizard
+        press(&mut dashboard, KeyCode::Down); // wizard
         press(&mut dashboard, KeyCode::Down); // stays on the last theme
         assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
         assert_eq!(
@@ -343,15 +441,15 @@ mod tests {
         assert!(dashboard.picker.is_none());
         assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
         // Reopening starts on the theme now in use.
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         assert_eq!(dashboard.picker.as_ref().unwrap().selected(), 11);
     }
 
     #[test]
     fn esc_restores_the_theme_and_does_not_quit() {
         let mut dashboard = Dashboard::new("nord", true, (80, 24));
-        press(&mut dashboard, KeyCode::Char('t'));
-        press(&mut dashboard, KeyCode::Char('g')); // acid
+        press(&mut dashboard, KeyCode::Char('\\'));
+        press(&mut dashboard, KeyCode::Home); // acid
         assert_eq!(dashboard.theme, Theme::by_name("acid").unwrap());
         assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![]);
         assert!(dashboard.picker.is_none());
@@ -364,7 +462,7 @@ mod tests {
     fn keys_do_not_reach_the_process_list_while_the_picker_is_open() {
         let mut dashboard = Dashboard::new("parallax", true, (80, 24));
         dashboard.tick(None, None, Some(&[group("a"), group("b"), group("c")]));
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         for code in [
             KeyCode::Char('d'),
             KeyCode::Char('d'),
@@ -377,7 +475,7 @@ mod tests {
         press(&mut dashboard, KeyCode::Esc);
         assert_eq!(dashboard.list.selected(), 0);
         let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         assert_eq!(
             dashboard.handle_event(Event::Key(ctrl_c)),
             vec![Effect::Quit]
@@ -387,7 +485,7 @@ mod tests {
     #[test]
     fn popup_lists_every_theme_and_the_buttons() {
         let mut dashboard = Dashboard::new("gruvbox", true, (80, 24));
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         let text = screen_text(&dashboard, 80, 24);
         let cells =
             |y: usize, x: usize, n: usize| text[y].chars().skip(x).take(n).collect::<String>();
@@ -413,7 +511,7 @@ mod tests {
     #[test]
     fn small_terminal_scrolls_the_picker() {
         let mut dashboard = Dashboard::new("wizard", true, (40, 8));
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         let picker = dashboard.picker.as_ref().unwrap();
         assert_eq!((picker.selected(), picker.scroll()), (11, 10)); // 2 rows visible
         dashboard.handle_event(Event::Resize(80, 24));
@@ -433,13 +531,13 @@ mod tests {
             }))
         };
         let mut dashboard = Dashboard::new("parallax", true, (80, 24));
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         click(&mut dashboard, 30, 6); // becca
         assert_eq!(dashboard.theme, Theme::by_name("becca").unwrap());
         assert_eq!(click(&mut dashboard, 50, 18), vec![]); // Cancel saves nothing
         assert!(dashboard.picker.is_none());
         assert_eq!(dashboard.theme, Theme::by_name("parallax").unwrap());
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         click(&mut dashboard, 30, 13); // nord
         assert_eq!(
             click(&mut dashboard, 28, 18),
@@ -449,9 +547,186 @@ mod tests {
         assert_eq!(dashboard.theme, Theme::by_name("nord").unwrap());
         // With --no-mouse, clicks do nothing.
         let mut dashboard = Dashboard::new("parallax", false, (80, 24));
-        press(&mut dashboard, KeyCode::Char('t'));
+        press(&mut dashboard, KeyCode::Char('\\'));
         click(&mut dashboard, 30, 6);
         assert_eq!(dashboard.theme, Theme::by_name("parallax").unwrap());
+    }
+
+    fn commands(dashboard: &Dashboard) -> Vec<&str> {
+        dashboard
+            .groups
+            .iter()
+            .map(|g| g.command.as_str())
+            .collect()
+    }
+
+    fn selected(dashboard: &Dashboard) -> &str {
+        &dashboard.groups[dashboard.list.selected()].command
+    }
+
+    fn listed(names: &[&str]) -> Vec<ProcessGroup> {
+        names.iter().map(|name| group(name)).collect()
+    }
+
+    #[test]
+    fn letters_find_the_next_process_by_first_letter() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        let groups = listed(&["chrome", "zsh", "Code", "cargo", "bash"]);
+        dashboard.tick(None, None, Some(&groups));
+        press(&mut dashboard, KeyCode::Char('c'));
+        assert_eq!(selected(&dashboard), "Code"); // the next one after row 0
+        press(&mut dashboard, KeyCode::Char('C'));
+        assert_eq!(selected(&dashboard), "cargo"); // case-insensitive
+        press(&mut dashboard, KeyCode::Char('c'));
+        assert_eq!(selected(&dashboard), "chrome"); // wraps around
+        press(&mut dashboard, KeyCode::Char('x'));
+        assert_eq!(selected(&dashboard), "chrome"); // no match: stays
+        press(&mut dashboard, KeyCode::Char('b'));
+        assert_eq!(selected(&dashboard), "bash");
+        // Finding counts as choosing: the selection follows the group.
+        let reordered = listed(&["bash", "chrome", "zsh", "Code", "cargo"]);
+        dashboard.tick(None, None, Some(&reordered));
+        assert_eq!(selected(&dashboard), "bash");
+    }
+
+    #[test]
+    fn two_deletes_kill_the_selected_group() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        dashboard.tick(None, None, Some(&listed(&["a", "b"])));
+        press(&mut dashboard, KeyCode::Down);
+        assert_eq!(press(&mut dashboard, KeyCode::Backspace), vec![]);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Backspace),
+            vec![Effect::Kill(group("b"))]
+        );
+        press(&mut dashboard, KeyCode::Delete);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Delete),
+            vec![Effect::Kill(group("b"))]
+        );
+    }
+
+    #[test]
+    fn pause_freezes_the_process_list_but_not_the_charts() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        dashboard.tick(Some(10), Some(20), Some(&listed(&["a", "b"])));
+        press(&mut dashboard, KeyCode::Char('|'));
+        dashboard.tick(Some(90), Some(20), Some(&listed(&["x", "y", "z"])));
+        assert_eq!(commands(&dashboard), ["a", "b"]);
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(text[13].contains("Process List ❚❚"), "{}", text[13]);
+        assert!(
+            text[2].contains("90%"),
+            "the CPU Chart kept going: {}",
+            text[2]
+        );
+        // Sorting while paused re-sorts the frozen rows.
+        let mut frozen = listed(&["a", "b"]);
+        frozen[1].memory = 5.0;
+        dashboard.groups = frozen;
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char(']')),
+            vec![Effect::Sort(SortOrder::MEMORY)]
+        );
+        assert_eq!(commands(&dashboard), ["b", "a"]);
+        press(&mut dashboard, KeyCode::Char('|'));
+        dashboard.tick(None, None, Some(&listed(&["x", "y", "z"])));
+        assert_eq!(commands(&dashboard), ["x", "y", "z"]);
+        assert!(screen_text(&dashboard, 80, 24)[13].contains("Process List ─"));
+    }
+
+    #[test]
+    fn sort_keys_only_send_changes() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        assert_eq!(press(&mut dashboard, KeyCode::Char('[')), vec![]);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char(']')),
+            vec![Effect::Sort(SortOrder::MEMORY)]
+        );
+        assert_eq!(press(&mut dashboard, KeyCode::Char(']')), vec![]);
+    }
+
+    #[test]
+    fn clicking_headers_sorts_and_moves_the_arrow() {
+        let click = |dashboard: &mut Dashboard, column: u16| {
+            dashboard.handle_event(Event::Mouse(MouseEvent {
+                kind: MouseEventKind::Up(MouseButton::Left),
+                column,
+                row: 14, // the header row at 80x24
+                modifiers: KeyModifiers::NONE,
+            }))
+        };
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        let header = |dashboard: &Dashboard| screen_text(dashboard, 80, 24)[14].clone();
+        assert!(
+            header(&dashboard).contains("│ Command       CPU % ▼ Count Memory % │"),
+            "{}",
+            header(&dashboard)
+        );
+        // The table starts at column 41: Command spans 41..54.
+        let command = SortOrder {
+            column: SortColumn::Command,
+            descending: false,
+        };
+        assert_eq!(click(&mut dashboard, 45), vec![Effect::Sort(command)]);
+        assert!(
+            header(&dashboard).contains("Command ▲"),
+            "{}",
+            header(&dashboard)
+        );
+        let reversed = SortOrder {
+            descending: true,
+            ..command
+        };
+        assert_eq!(click(&mut dashboard, 45), vec![Effect::Sort(reversed)]);
+        assert!(header(&dashboard).contains("Command ▼"));
+        // Count: the header text is " Count" right after "CPU %".
+        let x = header(&dashboard).find("Count").unwrap();
+        let x = header(&dashboard)[..x].chars().count() as u16;
+        let count = SortOrder {
+            column: SortColumn::Count,
+            descending: true,
+        };
+        assert_eq!(click(&mut dashboard, x), vec![Effect::Sort(count)]);
+        assert!(header(&dashboard).contains("Count ▼"));
+    }
+
+    #[test]
+    fn help_lists_the_keys_and_takes_every_key_until_closed() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        dashboard.tick(None, None, Some(&listed(&["a", "b"])));
+        press(&mut dashboard, KeyCode::Char('?'));
+        let text = screen_text(&dashboard, 80, 24);
+        let cells = |y: usize| text[y].chars().skip(13).take(54).collect::<String>();
+        assert!(cells(3).starts_with("┌─ Help ─"), "{}", cells(3));
+        assert_eq!(
+            cells(4),
+            format!("│ ↑ ↓             Move{}│", " ".repeat(31))
+        );
+        assert!(
+            cells(14).contains("\\               Choose a theme"),
+            "{}",
+            cells(14)
+        );
+        assert!(cells(18).contains(" Esc  Close"), "{}", cells(18));
+        assert!(!text.iter().any(|line| line.contains("Click a header")));
+        // Keys don't leak: ↓ doesn't move, ⌫⌫ doesn't kill.
+        for code in [KeyCode::Down, KeyCode::Backspace, KeyCode::Backspace] {
+            assert_eq!(press(&mut dashboard, code), vec![]);
+        }
+        assert_eq!(dashboard.list.selected(), 0);
+        // q closes help rather than quitting; then q quits.
+        assert_eq!(press(&mut dashboard, KeyCode::Char('q')), vec![]);
+        assert!(!dashboard.help);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('q')),
+            vec![Effect::Quit]
+        );
+        for close in [KeyCode::Esc, KeyCode::Enter, KeyCode::Char('?')] {
+            press(&mut dashboard, KeyCode::Char('?'));
+            press(&mut dashboard, close);
+            assert!(!dashboard.help, "{close:?} closes help");
+        }
     }
 }
 
@@ -506,28 +781,25 @@ mod reference_tests {
             .collect()
     }
 
-    /// A key as the fixtures spell it.
-    fn key(name: &str) -> KeyEvent {
-        let (code, modifiers) = match name {
-            "up" => (KeyCode::Up, KeyModifiers::NONE),
-            "down" => (KeyCode::Down, KeyModifiers::NONE),
-            "left" => (KeyCode::Left, KeyModifiers::NONE),
-            "right" => (KeyCode::Right, KeyModifiers::NONE),
-            ctrl if ctrl.starts_with("C-") => (
+    /// vtop2's key for a vtop key the fixtures press (ADR 0009).
+    fn key(vtop: &str) -> KeyEvent {
+        let plain = |code| KeyEvent::new(code, KeyModifiers::NONE);
+        match vtop {
+            "up" | "k" => plain(KeyCode::Up),
+            "down" | "j" => plain(KeyCode::Down),
+            "g" => plain(KeyCode::Home),
+            "G" => plain(KeyCode::End),
+            // vtop zoomed in with h / ← and out with l / →.
+            "left" | "h" => plain(KeyCode::Char('+')),
+            "right" | "l" => plain(KeyCode::Char('-')),
+            "c" => plain(KeyCode::Char('[')),
+            "m" => plain(KeyCode::Char(']')),
+            ctrl if ctrl.starts_with("C-") => KeyEvent::new(
                 KeyCode::Char(ctrl.chars().nth(2).unwrap()),
                 KeyModifiers::CONTROL,
             ),
-            c => {
-                let c = c.chars().next().unwrap();
-                let shift = if c.is_ascii_uppercase() {
-                    KeyModifiers::SHIFT
-                } else {
-                    KeyModifiers::NONE
-                };
-                (KeyCode::Char(c), shift)
-            }
-        };
-        KeyEvent::new(code, modifiers)
+            other => panic!("no vtop2 equivalent for vtop key {other:?}"),
+        }
     }
 
     fn mouse(step: &Value) -> MouseEvent {
@@ -609,15 +881,16 @@ mod reference_tests {
         );
         let by_cpu = groups(&fixture["processes"]);
         let by_memory = groups(&fixture["byMemory"]);
-        let mut sort = SortOrder::Cpu;
+        let mut sort = SortOrder::CPU;
         let mut dashboard = Dashboard::new(fixture["theme"].as_str().unwrap(), true, size);
         let sample = |key: &str, tick: usize| fixture[key][tick - 1].as_u64().map(|v| v as u8);
         let steps = fixture["steps"].as_array().unwrap();
         let snapshots = fixture["snapshots"].as_array().unwrap();
         for tick in 1..=fixture["ticks"].as_u64().unwrap() as usize {
-            let shown = match sort {
-                SortOrder::Cpu => &by_cpu,
-                SortOrder::Memory => &by_memory,
+            let shown = if sort == SortOrder::MEMORY {
+                &by_memory
+            } else {
+                &by_cpu
             };
             dashboard.tick(sample("cpu", tick), sample("memory", tick), Some(shown));
             if let Some(snapshot) = snapshots.iter().find(|s| s["tick"] == tick) {
@@ -654,11 +927,11 @@ mod reference_tests {
                 for event in events {
                     for effect in dashboard.handle_event(event) {
                         match effect {
-                            Effect::Sort(order) if order != sort => {
+                            Effect::Sort(order) => {
+                                assert_ne!(order, sort, "only changes are sent");
                                 sort = order;
                                 select_first = true;
                             }
-                            Effect::Sort(_) => {}
                             other => panic!("unexpected {other:?}"),
                         }
                     }
