@@ -7,21 +7,25 @@ use ratatui::DefaultTerminal;
 use ratatui::Frame;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Alignment;
+use ratatui::style::Style;
 use ratatui::widgets::Paragraph;
 
 use crate::cli::Cli;
+use crate::theme::Theme;
 
 pub struct App {
+    theme: Theme,
     update_interval: Duration,
     quit_at: Option<Instant>,
     should_quit: bool,
 }
 
 impl App {
-    pub fn new(cli: &Cli) -> Self {
+    pub fn new(cli: &Cli, theme: Theme) -> Self {
         let quit_at =
             (cli.quit_after > 0).then(|| Instant::now() + Duration::from_secs(cli.quit_after));
         Self {
+            theme,
             update_interval: Duration::from_millis(cli.update_interval),
             quit_at,
             should_quit: false,
@@ -58,7 +62,8 @@ impl App {
 
     fn draw(&self, frame: &mut Frame) {
         let placeholder = Paragraph::new("vtop2 - work in progress (press q to quit)")
-            .alignment(Alignment::Center);
+            .alignment(Alignment::Center)
+            .style(Style::default().fg(self.theme.title));
         frame.render_widget(placeholder, frame.area());
     }
 }
