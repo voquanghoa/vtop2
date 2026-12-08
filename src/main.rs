@@ -6,6 +6,7 @@ mod cli;
 mod colour;
 mod config;
 mod dashboard;
+mod details;
 mod help;
 mod input;
 mod list;

@@ -32,6 +32,8 @@ pub enum Action {
     TogglePause,
     OpenThemePicker,
     OpenHelp,
+    /// Enter: Process Details for the selected Process Group.
+    OpenDetails,
 }
 
 /// Process List movements.
@@ -91,6 +93,7 @@ impl Input {
             KeyCode::Char('\\') => Action::OpenThemePicker,
             KeyCode::Char('|') => Action::TogglePause,
             KeyCode::Char('?') => Action::OpenHelp,
+            KeyCode::Enter => Action::OpenDetails,
             KeyCode::Char(c) if c.is_alphanumeric() => Action::Find(c),
             _ => return Vec::new(),
         };
@@ -218,6 +221,7 @@ mod tests {
         assert_eq!(ch(&mut input, '\\'), vec![Action::OpenThemePicker]);
         assert_eq!(ch(&mut input, '|'), vec![Action::TogglePause]);
         assert_eq!(ch(&mut input, '?'), vec![Action::OpenHelp]);
+        assert_eq!(key(&mut input, KeyCode::Enter), vec![Action::OpenDetails]);
     }
 
     #[test]

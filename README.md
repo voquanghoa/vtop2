@@ -64,6 +64,7 @@ alias oldtop="/usr/bin/top"
 | `Ctrl+U` / `Ctrl+D` | Move half a page up / down                      |
 | `Ctrl+B` / `Ctrl+F` | Move a page up / down                           |
 | `a`–`z`, `0`–`9`    | Find the next process starting with that letter (again to cycle; not `q`) |
+| `Enter`             | Show the selected group's processes (PID, user, CPU, memory, start time, command line), with a Kill button |
 | `[` / `]`           | Sort by CPU / memory                            |
 | `⌫⌫` (or `Delete` twice) | Kill all processes in the selected group   |
 | `\|`                | Pause / resume the process list (shows `❚❚`)    |
@@ -119,7 +120,8 @@ vtop2 matches vtop's screen, with these deliberate changes:
 - Resizing the terminal keeps the selection and lays the whole screen out again.
 - There is no `u` self-upgrade key yet.
 - `\` opens a Theme Picker (vtop had no way to change theme while running),
-  `?` shows help, `|` pauses the process list, and any column can be sorted.
+  `?` shows help, `|` pauses the process list, `Enter` shows process details,
+  and any column can be sorted.
 - The seti and certs themes draw grey borders; vtop's black ones vanished on
   dark terminals.
 

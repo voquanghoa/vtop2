@@ -5,9 +5,10 @@
 use crate::blessed::{Align, Attr, Element, Screen};
 use crate::chart::{self, History, ZoomLevel};
 use crate::colour::TermColour;
+use crate::details;
 use crate::help;
 use crate::picker;
-use crate::sensors::{SortColumn, SortOrder};
+use crate::sensors::{ProcessGroup, SortColumn, SortOrder};
 use crate::table::{self, Table};
 use crate::theme::{self as themes, Theme};
 
@@ -54,6 +55,17 @@ pub struct ScreenModel<'a> {
     pub paused: bool,
     /// The help popup is open.
     pub help: bool,
+    /// Process Details, while open.
+    pub details: Option<DetailsView<'a>>,
+}
+
+/// Process Details: the group's name, the group itself while it still
+/// exists, and the first process row shown.
+#[derive(Debug, Clone, Copy)]
+pub struct DetailsView<'a> {
+    pub command: &'a str,
+    pub group: Option<&'a ProcessGroup>,
+    pub scroll: usize,
 }
 
 /// The Theme Picker's list: which theme is selected, which is shown first.
@@ -308,10 +320,123 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     if let Some(view) = model.picker {
         render_picker(&mut screen, theme, view, cols, rows);
     }
+    if let Some(view) = model.details {
+        render_details(&mut screen, theme, view, cols, rows);
+    }
     if model.help {
         render_help(&mut screen, theme, cols, rows);
     }
     screen
+}
+
+/// Process Details, on top of everything, in the Process List's colours.
+fn render_details(screen: &mut Screen, theme: &Theme, view: DetailsView, cols: u16, rows: u16) {
+    let count = view.group.map_or(0, |g| g.processes.len());
+    let (left, top, width, height) = details::area(cols, rows, count);
+    let popup = Element {
+        left,
+        top,
+        width,
+        height,
+        style: Attr::fg(theme.table),
+        border: Some(Attr::fg(theme.table_border)),
+        ..Element::default()
+    };
+    popup.render(screen);
+    let inner = (width - 4).max(0) as usize;
+    let line = |screen: &mut Screen, y: i32, content: String, style: Attr| {
+        if y < top + height - 1 {
+            Element {
+                left: left + 2,
+                top: y,
+                width: inner as i32,
+                height: 1,
+                style,
+                content,
+                ..Element::default()
+            }
+            .render(screen);
+        }
+    };
+    let text = Attr::fg(theme.table);
+    match view.group {
+        Some(group) => {
+            let bytes: u64 = group.processes.iter().map(|p| p.memory_bytes).sum();
+            let plural = if group.count == 1 { "" } else { "es" };
+            line(
+                screen,
+                top + 1,
+                format!(
+                    "{{bold}}{}{{/bold}} process{plural}   CPU {{bold}}{}%{{/bold}}   Memory {{bold}}{}%{{/bold}} ({})",
+                    group.count,
+                    group.cpu_percent,
+                    group.memory_percent,
+                    details::bytes(bytes)
+                ),
+                text,
+            );
+            line(
+                screen,
+                top + 3,
+                format!("{{bold}}{}{{/bold}}", details::header(inner)),
+                text,
+            );
+            let mut processes: Vec<_> = group.processes.iter().collect();
+            processes.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then(a.pid.cmp(&b.pid)));
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            let visible = details::visible_rows(cols, rows, count);
+            for (row, process) in processes.iter().skip(view.scroll).take(visible).enumerate() {
+                line(
+                    screen,
+                    details::first_row(cols, rows, count) + row as i32,
+                    details::row(process, now, inner),
+                    Attr {
+                        bold: false,
+                        fg: theme.item_fg,
+                        bg: theme.item_bg,
+                    },
+                );
+            }
+        }
+        None => line(
+            screen,
+            top + 1,
+            "This process group is no longer running.".to_owned(),
+            text,
+        ),
+    }
+    let (y, kill, close) = details::buttons(cols, rows, count);
+    for (button, span) in [(details::KILL, kill), (details::CLOSE, close)] {
+        if view.group.is_none() && button == details::KILL {
+            continue;
+        }
+        Element {
+            left: span.start,
+            top: y,
+            width: span.end - span.start,
+            height: 1,
+            style: text,
+            content: chip(button),
+            ..Element::default()
+        }
+        .render(screen);
+    }
+    let shown = view
+        .group
+        .map_or(0, |_| details::visible_rows(cols, rows, count));
+    let label = if count > shown {
+        format!(
+            " {} ({}–{} of {count}) ",
+            view.command,
+            view.scroll + 1,
+            (view.scroll + shown).min(count)
+        )
+    } else {
+        format!(" {} ", view.command)
+    };
+    popup.label(&label).render(screen);
 }
 
 /// A Footer-style button: the key in a chip, then what it does.

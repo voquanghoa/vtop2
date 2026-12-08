@@ -62,6 +62,10 @@ _Avoid_: killall, kill process
 Selecting the next Process Group whose name starts with a typed letter or digit.
 _Avoid_: search, filter
 
+**Process Details**:
+A view of every process in the selected Process Group, from which the group can be killed.
+_Avoid_: inspector, info
+
 **Pause**:
 Freezing the Process List's rows while the charts keep updating.
 _Avoid_: freeze, hold

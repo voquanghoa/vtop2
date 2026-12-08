@@ -84,19 +84,29 @@ pub fn sort_groups(groups: &mut [ProcessGroup], sort: SortOrder) {
 }
 
 /// One running process, as the process sensor sees it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProcessSample {
     pub pid: u32,
     /// The command name as `ps -o comm` would print it.
     pub command: String,
-    /// CPU usage in percent of one core (can exceed 100).
+    /// CPU usage in percent of one core (can exceed 100). In a group's
+    /// `processes`, divided by the core count like Group CPU %.
     pub cpu: f64,
     /// Resident memory in percent of total memory.
     pub memory: f64,
+    /// For Process Details (not in vtop):
+    /// resident memory in bytes,
+    pub memory_bytes: u64,
+    /// the owner's user name (empty if unknown),
+    pub user: String,
+    /// start time in seconds since the Unix epoch (0 if unknown),
+    pub start_time: u64,
+    /// and the full command line (empty if unreadable).
+    pub command_line: String,
 }
 
 /// One row of the Process List.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProcessGroup {
     pub command: String,
     /// Group CPU %, formatted to one decimal place.
@@ -106,6 +116,8 @@ pub struct ProcessGroup {
     pub memory_percent: String,
     /// The processes in this group, used by Kill Group.
     pub pids: Vec<u32>,
+    /// The same processes in full, in PID order, for Process Details.
+    pub processes: Vec<ProcessSample>,
     /// Unrounded sums, the sort keys.
     pub(crate) cpu: f64,
     pub(crate) memory: f64,
@@ -165,6 +177,7 @@ pub fn group(
                 group.memory += process.memory;
                 group.count += 1;
                 group.pids.push(process.pid);
+                group.processes.push(process);
             }
             None => {
                 index.insert(name.to_owned(), groups.len());
@@ -176,6 +189,7 @@ pub fn group(
                     pids: vec![process.pid],
                     cpu: process.cpu,
                     memory: process.memory,
+                    processes: vec![process],
                 });
             }
         }
@@ -185,6 +199,9 @@ pub fn group(
     for group in &mut groups {
         group.cpu_percent = to_fixed_1(group.cpu / cores);
         group.memory_percent = to_fixed_1(group.memory);
+        for process in &mut group.processes {
+            process.cpu /= cores;
+        }
     }
 
     sort_groups(&mut groups, sort);
@@ -210,6 +227,8 @@ fn to_fixed_1(x: f64) -> String {
 
 pub struct ProcessSensor {
     system: System,
+    /// User names for Process Details.
+    users: sysinfo::Users,
     sort: SortOrder,
     groups: Option<Vec<ProcessGroup>>,
 }
@@ -221,6 +240,7 @@ impl ProcessSensor {
         system.refresh_cpu_usage();
         Ok(Self {
             system,
+            users: sysinfo::Users::new_with_refreshed_list()?,
             sort: SortOrder::default(),
             groups: None,
         })
@@ -244,8 +264,18 @@ impl ProcessSensor {
                 .with_cpu()
                 .with_memory()
                 .with_exe(UpdateKind::OnlyIfNotSet)
+                // For Process Details; read once per process.
+                .with_cmd(UpdateKind::OnlyIfNotSet)
+                .with_user(UpdateKind::OnlyIfNotSet)
                 .without_tasks(),
         );
+        let unknown_user = self.system.processes().values().any(|p| {
+            p.user_id()
+                .is_some_and(|uid| self.users.get_user_by_id(uid).is_none())
+        });
+        if unknown_user {
+            self.users.refresh();
+        }
         let total_memory = self.system.total_memory().max(1) as f64;
         let mut samples: Vec<ProcessSample> = self
             .system
@@ -258,6 +288,19 @@ impl ProcessSensor {
                 command: ps_command(p),
                 cpu: f64::from(p.cpu_usage()),
                 memory: 100.0 * p.memory() as f64 / total_memory,
+                memory_bytes: p.memory(),
+                user: p
+                    .user_id()
+                    .and_then(|uid| self.users.get_user_by_id(uid))
+                    .map(|user| user.name().to_owned())
+                    .unwrap_or_default(),
+                start_time: p.start_time(),
+                command_line: p
+                    .cmd()
+                    .iter()
+                    .map(|arg| arg.to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join(" "),
             })
             .collect();
         // `ps` lists processes in PID order, which decides the order of ties.
@@ -293,6 +336,7 @@ mod tests {
             command: command.to_owned(),
             cpu,
             memory,
+            ..ProcessSample::default()
         }
     }
 
@@ -322,6 +366,7 @@ mod tests {
             count,
             memory_percent: String::new(),
             pids: Vec::new(),
+            processes: Vec::new(),
             cpu,
             memory,
         };
@@ -410,6 +455,7 @@ mod tests {
             count: 3,
             memory_percent: "0.0".into(),
             pids: vec![0, children[0].id(), children[1].id()],
+            processes: Vec::new(),
             cpu: 0.0,
             memory: 0.0,
         };
@@ -470,6 +516,7 @@ mod reference_tests {
                     command: p[0].as_str().unwrap().to_owned(),
                     cpu: p[1].as_f64().unwrap(),
                     memory: p[2].as_f64().unwrap(),
+                    ..ProcessSample::default()
                 });
 
             let actual: Vec<Value> = group(processes, platform, cores, sort)

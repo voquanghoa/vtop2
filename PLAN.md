@@ -44,6 +44,7 @@ src/
   picker.rs          Theme Picker state and popup geometry (not in vtop)
   config.rs          Config file: the saved theme (not in vtop)
   help.rs            The `?` help popup's text and geometry (not in vtop)
+  details.rs         Process Details' rows and geometry (not in vtop)
 themes/*.json        Copied from vtop (credited in NOTICE); seti/certs borders changed
 tests/               Snapshot and unit tests
 ```
@@ -125,6 +126,13 @@ not cover them, so they have their own tests.
 - **Pause** (`|`): the Process List stops updating while the charts go on;
   `❚❚` follows its label (`⏸` can render two cells wide). Sorting while
   paused re-sorts the frozen rows.
+- **Process Details** (`Enter`): a centred popup about the selected Process
+  Group: its totals, then one row per process (PID, user, CPU %, resident
+  memory, start time, full command line), busiest first, scrolled with the
+  arrows, `PgUp`/`PgDn`, `Home`/`End` or the wheel. It stays live and says
+  so when the group exits. `⌫` / `Delete` once, or the Kill button, kills
+  the group (the popup is the confirmation); `Esc`, `Enter`, `q`, Close or a
+  click outside close it.
 - **Help** (`?`): a centred popup listing the keys (not mouse actions), closed by `Esc`, `?`,
   `q`, `Enter` or a click.
 - **Theme Picker** (`\`): a centred popup listing the bundled themes, in the

@@ -1,13 +1,14 @@
 //! The help popup (`?`): every key, in one centred box. Not in vtop.
 
 /// (keys, what they do), top to bottom.
-pub const LINES: [(&str, &str); 13] = [
+pub const LINES: [(&str, &str); 14] = [
     ("↑ ↓", "Move"),
     ("← → Home End", "Jump to the top / bottom"),
     ("PgUp PgDn", "Page up / down"),
     ("Ctrl+U Ctrl+D", "Half a page up / down"),
     ("Ctrl+B Ctrl+F", "Page up / down"),
     ("a–z 0–9", "Find a process by its first letter"),
+    ("Enter", "Process details"),
     ("[ ]", "Sort by CPU / memory"),
     ("⌫⌫", "Kill the selected process group"),
     ("|", "Pause / resume the process list"),
@@ -51,7 +52,7 @@ mod tests {
 
     #[test]
     fn centred_and_clipped() {
-        assert_eq!(area(80, 24), (13, 3, 54, 17));
+        assert_eq!(area(80, 24), (13, 3, 54, 18));
         assert_eq!(area(40, 10), (0, 0, 40, 10));
     }
 }

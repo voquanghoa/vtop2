@@ -8,12 +8,13 @@ use ratatui::crossterm::event::{
 };
 
 use crate::chart::{History, ZoomLevel};
+use crate::details;
 use crate::input::{Action, Input, ListCommand};
 use crate::list::ListState;
 use crate::picker::{self, ThemePicker};
 use crate::sensors::{ProcessGroup, SortOrder, sort_groups};
 use crate::theme::{self, Theme};
-use crate::ui::{self, Layout, PickerView, ScreenModel};
+use crate::ui::{self, DetailsView, Layout, PickerView, ScreenModel};
 
 /// Work only the App can do.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +39,9 @@ pub struct Dashboard {
     picker: Option<ThemePicker>,
     /// The help popup is open.
     help: bool,
+    /// Process Details, while open: the group's name and the first process
+    /// row shown. Looked up by name on each draw, so it stays live.
+    details: Option<(String, usize)>,
     /// The Process List's Sort Order, shown by the header arrow.
     sort: SortOrder,
     /// The Process List is frozen: draw ticks keep the old rows.
@@ -74,6 +78,7 @@ impl Dashboard {
             theme_index,
             picker: None,
             help: false,
+            details: None,
             sort: SortOrder::default(),
             paused: false,
             position: 0,
@@ -178,6 +183,9 @@ impl Dashboard {
         if self.help {
             return self.help_event(event);
         }
+        if self.details.is_some() {
+            return self.details_event(event);
+        }
         if self.picker.is_some() {
             return self.picker_event(event);
         }
@@ -204,6 +212,94 @@ impl Dashboard {
             .into_iter()
             .filter_map(|action| self.perform(action))
             .collect()
+    }
+
+    /// The group Process Details is about, if it still exists.
+    fn details_group(&self) -> Option<&ProcessGroup> {
+        let (name, _) = self.details.as_ref()?;
+        self.groups.iter().find(|g| &g.command == name)
+    }
+
+    /// Process Details takes every key and click. `⌫` / `Delete` or the Kill
+    /// button kills the group (the popup is the confirmation, so one press);
+    /// Esc, Enter, `q`, Close or a click outside close it; arrows scroll.
+    fn details_event(&mut self, event: Event) -> Vec<Effect> {
+        let (cols, rows) = self.size;
+        let count = self.details_group().map_or(0, |g| g.processes.len());
+        let visible = details::visible_rows(cols, rows, count);
+        enum Do {
+            Scroll(i64),
+            Kill,
+            Close,
+            Nothing,
+        }
+        let what = match event {
+            Event::Key(KeyEvent {
+                code,
+                modifiers,
+                kind: KeyEventKind::Press,
+                ..
+            }) => match code {
+                KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
+                    return vec![Effect::Quit];
+                }
+                KeyCode::Backspace | KeyCode::Delete => Do::Kill,
+                KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'Q') => Do::Close,
+                KeyCode::Up => Do::Scroll(-1),
+                KeyCode::Down => Do::Scroll(1),
+                KeyCode::PageUp => Do::Scroll(-(visible as i64)),
+                KeyCode::PageDown => Do::Scroll(visible as i64),
+                KeyCode::Home | KeyCode::Left => Do::Scroll(i64::MIN / 2),
+                KeyCode::End | KeyCode::Right => Do::Scroll(i64::MAX / 2),
+                _ => Do::Nothing,
+            },
+            Event::Mouse(mouse) if self.mouse => {
+                let (x, y) = (i32::from(mouse.column), i32::from(mouse.row));
+                match mouse.kind {
+                    MouseEventKind::ScrollDown => Do::Scroll(1),
+                    MouseEventKind::ScrollUp => Do::Scroll(-1),
+                    MouseEventKind::Up(MouseButton::Left) => {
+                        match details::click(cols, rows, count, x, y) {
+                            details::Click::Kill => Do::Kill,
+                            details::Click::Close | details::Click::Outside => Do::Close,
+                            details::Click::Inside => Do::Nothing,
+                        }
+                    }
+                    _ => Do::Nothing,
+                }
+            }
+            Event::Resize(width, height) => {
+                self.size = (width, height);
+                self.list.resize(self.visible_rows());
+                Do::Scroll(0)
+            }
+            _ => Do::Nothing,
+        };
+        match what {
+            Do::Kill => {
+                // Nothing to kill once the group has exited.
+                let Some(group) = self.details_group().cloned() else {
+                    return Vec::new();
+                };
+                self.details = None;
+                vec![Effect::Kill(group)]
+            }
+            Do::Close => {
+                self.details = None;
+                Vec::new()
+            }
+            Do::Scroll(by) => {
+                let (cols, rows) = self.size;
+                let max_scroll = count.saturating_sub(details::visible_rows(cols, rows, count));
+                if let Some((_, scroll)) = self.details.as_mut() {
+                    *scroll = (*scroll as i64)
+                        .saturating_add(by)
+                        .clamp(0, max_scroll as i64) as usize;
+                }
+                Vec::new()
+            }
+            Do::Nothing => Vec::new(),
+        }
     }
 
     /// The help popup closes on Esc, `?`, `q`, Enter or a click, and takes
@@ -336,6 +432,14 @@ impl Dashboard {
             Action::Find(c) => self.find(c),
             Action::TogglePause => self.paused = !self.paused,
             Action::OpenHelp => self.help = true,
+            Action::OpenDetails => {
+                self.details = self
+                    .groups
+                    .get(self.list.selected())
+                    .map(|g| (g.command.clone(), 0));
+                // Opening the details of a row counts as choosing it.
+                self.hold_selection |= self.details.is_some();
+            }
             Action::ZoomIn => self.zoom.zoom_in(),
             Action::ZoomOut => self.zoom.zoom_out(),
             Action::List(command) => {
@@ -371,6 +475,11 @@ impl Dashboard {
             sort: self.sort,
             paused: self.paused,
             help: self.help,
+            details: self.details.as_ref().map(|(name, scroll)| DetailsView {
+                command: name,
+                group: self.details_group(),
+                scroll: *scroll,
+            }),
         }
     }
 
@@ -393,7 +502,7 @@ fn table_row(group: &ProcessGroup) -> [String; 4] {
 mod tests {
     use super::*;
     use crate::colour::TermColour;
-    use crate::sensors::SortColumn;
+    use crate::sensors::{ProcessSample, SortColumn};
     use crate::ui::render;
     use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent};
 
@@ -408,6 +517,7 @@ mod tests {
             count: 1,
             memory_percent: "0.0".into(),
             pids: vec![u32::MAX],
+            processes: Vec::new(),
             cpu: 0.0,
             memory: 0.0,
         }
@@ -704,11 +814,16 @@ mod tests {
             format!("│ ↑ ↓             Move{}│", " ".repeat(31))
         );
         assert!(
-            cells(14).contains("\\               Choose a theme"),
+            cells(15).contains("\\               Choose a theme"),
             "{}",
-            cells(14)
+            cells(15)
         );
-        assert!(cells(18).contains(" Esc  Close"), "{}", cells(18));
+        assert!(
+            cells(10).contains("Enter           Process details"),
+            "{}",
+            cells(10)
+        );
+        assert!(cells(19).contains(" Esc  Close"), "{}", cells(19));
         assert!(!text.iter().any(|line| line.contains("Click a header")));
         // Keys don't leak: ↓ doesn't move, ⌫⌫ doesn't kill.
         for code in [KeyCode::Down, KeyCode::Backspace, KeyCode::Backspace] {
@@ -727,6 +842,148 @@ mod tests {
             press(&mut dashboard, close);
             assert!(!dashboard.help, "{close:?} closes help");
         }
+    }
+
+    /// A group of `n` processes with PIDs 100, 101, …
+    fn group_of(command: &str, n: u32) -> ProcessGroup {
+        let processes: Vec<ProcessSample> = (0..n)
+            .map(|i| ProcessSample {
+                pid: 100 + i,
+                command: command.into(),
+                cpu: f64::from(i),
+                memory_bytes: 2 * 1024 * 1024,
+                user: "alice".into(),
+                command_line: format!("/usr/bin/{command} --worker {i}"),
+                ..ProcessSample::default()
+            })
+            .collect();
+        ProcessGroup {
+            command: command.into(),
+            cpu_percent: "1.5".into(),
+            count: n as usize,
+            memory_percent: "0.4".into(),
+            pids: processes.iter().map(|p| p.pid).collect(),
+            processes,
+            ..ProcessGroup::default()
+        }
+    }
+
+    #[test]
+    fn enter_shows_details_of_the_selected_group() {
+        let mut dashboard = Dashboard::new("parallax", true, (120, 40));
+        dashboard.tick(
+            None,
+            None,
+            Some(&[group_of("zsh", 1), group_of("chrome", 3)]),
+        );
+        press(&mut dashboard, KeyCode::Down);
+        press(&mut dashboard, KeyCode::Enter);
+        let text = screen_text(&dashboard, 120, 40).join("\n");
+        assert!(text.contains("┌─ chrome ─"), "{text}");
+        assert!(
+            text.contains("3 processes   CPU 1.5%   Memory 0.4% (6 MB)"),
+            "{text}"
+        );
+        assert!(text.contains("PID     User        CPU %  Memory   Started  Command"));
+        // Busiest process first.
+        let rows: Vec<&str> = text
+            .lines()
+            .filter(|l| l.contains("/usr/bin/chrome"))
+            .collect();
+        assert_eq!(rows.len(), 3);
+        assert!(
+            rows[0].contains("102     alice       2.0    2 MB"),
+            "{}",
+            rows[0]
+        );
+        assert!(text.contains(" ⌫  Kill    "), "{text}");
+        assert!(text.contains(" Esc  Close"));
+        // Keys don't reach the list while it is open.
+        press(&mut dashboard, KeyCode::Up);
+        assert_eq!(dashboard.list.selected(), 1);
+    }
+
+    #[test]
+    fn one_delete_or_the_kill_button_kills_the_group() {
+        let mut dashboard = Dashboard::new("parallax", true, (120, 40));
+        let chrome = group_of("chrome", 3);
+        dashboard.tick(None, None, Some(std::slice::from_ref(&chrome)));
+        press(&mut dashboard, KeyCode::Enter);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Backspace),
+            vec![Effect::Kill(chrome.clone())]
+        );
+        assert!(dashboard.details.is_none());
+
+        press(&mut dashboard, KeyCode::Enter);
+        let (y, kill, _) = details::buttons(120, 40, 3);
+        let click = |dashboard: &mut Dashboard, x: i32, y: i32| {
+            dashboard.handle_event(Event::Mouse(MouseEvent {
+                kind: MouseEventKind::Up(MouseButton::Left),
+                column: x as u16,
+                row: y as u16,
+                modifiers: KeyModifiers::NONE,
+            }))
+        };
+        assert_eq!(
+            click(&mut dashboard, kill.start, y),
+            vec![Effect::Kill(chrome)]
+        );
+        // Close, Esc, q and a click outside just close.
+        for close in [KeyCode::Esc, KeyCode::Char('q'), KeyCode::Enter] {
+            press(&mut dashboard, KeyCode::Enter);
+            assert_eq!(press(&mut dashboard, close), vec![]);
+            assert!(dashboard.details.is_none(), "{close:?}");
+        }
+        press(&mut dashboard, KeyCode::Enter);
+        assert_eq!(click(&mut dashboard, 0, 0), vec![]);
+        assert!(dashboard.details.is_none());
+    }
+
+    #[test]
+    fn details_stay_live_and_say_when_the_group_exits() {
+        let mut dashboard = Dashboard::new("parallax", true, (120, 40));
+        dashboard.tick(None, None, Some(&[group_of("chrome", 2)]));
+        press(&mut dashboard, KeyCode::Enter);
+        dashboard.tick(
+            None,
+            None,
+            Some(&[group_of("zsh", 1), group_of("chrome", 3)]),
+        );
+        assert!(
+            screen_text(&dashboard, 120, 40)
+                .join("\n")
+                .contains("3 processes")
+        );
+        dashboard.tick(None, None, Some(&[group_of("zsh", 1)]));
+        let text = screen_text(&dashboard, 120, 40).join("\n");
+        assert!(
+            text.contains("This process group is no longer running."),
+            "{text}"
+        );
+        assert!(!text.contains(" ⌫  Kill"), "{text}");
+        assert_eq!(press(&mut dashboard, KeyCode::Backspace), vec![]);
+    }
+
+    #[test]
+    fn long_groups_scroll() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        dashboard.tick(None, None, Some(&[group_of("helper", 40)]));
+        press(&mut dashboard, KeyCode::Enter);
+        let label = |dashboard: &Dashboard| screen_text(dashboard, 80, 24)[1].clone();
+        assert!(
+            label(&dashboard).contains(" helper (1–15 of 40) "),
+            "{}",
+            label(&dashboard)
+        );
+        press(&mut dashboard, KeyCode::Down);
+        assert!(label(&dashboard).contains("(2–16 of 40)"));
+        press(&mut dashboard, KeyCode::End);
+        assert!(label(&dashboard).contains("(26–40 of 40)"));
+        press(&mut dashboard, KeyCode::PageUp);
+        assert!(label(&dashboard).contains("(11–25 of 40)"));
+        press(&mut dashboard, KeyCode::Home);
+        assert!(label(&dashboard).contains("(1–15 of 40)"));
     }
 }
 
@@ -775,6 +1032,7 @@ mod reference_tests {
                 count: p[2].as_u64().unwrap() as usize,
                 memory_percent: text(&p[3]),
                 pids: Vec::new(),
+                processes: Vec::new(),
                 cpu: 0.0,
                 memory: 0.0,
             })
