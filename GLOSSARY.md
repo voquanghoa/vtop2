@@ -66,6 +66,14 @@ _Avoid_: search, filter
 A view of every process in the selected Process Group, from which the group can be killed.
 _Avoid_: inspector, info
 
+**Full Screen Process List**:
+The Process List filling the screen, with more columns and a Search.
+_Avoid_: maximized view, zoom (Zoom Level is the charts')
+
+**Search**:
+Narrowing the Full Screen Process List to the Process Groups whose names fuzzily match what is typed. Unlike Find, it hides the rows that do not match.
+_Avoid_: filter, find
+
 **Pause**:
 Freezing the Process List's rows while the charts keep updating.
 _Avoid_: freeze, hold

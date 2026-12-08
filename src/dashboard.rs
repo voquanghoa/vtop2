@@ -9,12 +9,13 @@ use ratatui::crossterm::event::{
 
 use crate::chart::{History, ZoomLevel};
 use crate::details;
+use crate::fuzzy;
 use crate::input::{Action, Input, ListCommand};
 use crate::list::ListState;
 use crate::picker::{self, ThemePicker};
 use crate::sensors::{ProcessGroup, SortOrder, sort_groups};
 use crate::theme::{self, Theme};
-use crate::ui::{self, DetailsView, Layout, PickerView, ScreenModel};
+use crate::ui::{self, DetailsView, Layout, PickerView, ScreenModel, SearchView};
 
 /// Work only the App can do.
 #[derive(Debug, Clone, PartialEq)]
@@ -51,9 +52,16 @@ pub struct Dashboard {
     cpu_history: History,
     memory_history: History,
     zoom: ZoomLevel,
-    /// The Process Groups shown, in Process List order.
+    /// Every Process Group, in Process List order.
+    all_groups: Vec<ProcessGroup>,
+    /// The Process Groups shown: all of them, or in full screen those
+    /// matching the search.
     groups: Vec<ProcessGroup>,
-    rows: Vec<[String; 4]>,
+    rows: Vec<Vec<String>>,
+    /// The Process List fills the screen (the maximize icon).
+    full_screen: bool,
+    /// The full screen Process List's fuzzy search.
+    query: String,
     list: ListState,
     /// Whether the selection follows its Process Group across refreshes.
     /// It does once the user has chosen a row; until then, and again after a
@@ -85,8 +93,11 @@ impl Dashboard {
             cpu_history: History::default(),
             memory_history: History::default(),
             zoom: ZoomLevel::default(),
+            all_groups: Vec::new(),
             groups: Vec::new(),
             rows: Vec::new(),
+            full_screen: false,
+            query: String::new(),
             list: ListState::default(),
             hold_selection: false,
             input: Input::default(),
@@ -131,12 +142,88 @@ impl Dashboard {
             .filter(|_| self.hold_selection)
             .map(|g| g.command.clone());
         if let Some(groups) = groups {
-            self.groups = groups;
+            self.all_groups = groups;
         }
-        self.rows = self.groups.iter().map(table_row).collect();
-        let keep = selected.and_then(|name| self.groups.iter().position(|g| g.command == name));
+        self.show(selected);
+    }
+
+    /// Fills `groups` and `rows` from `all_groups` and the search, then
+    /// selects `keep`'s row if it is still shown.
+    fn show(&mut self, keep: Option<String>) {
+        self.groups = if self.full_screen {
+            // Closer matches first; the Sort Order within each rank.
+            let mut ranked: Vec<(u8, &ProcessGroup)> = self
+                .all_groups
+                .iter()
+                .filter_map(|g| Some((fuzzy::rank(&self.query, &g.command)?, g)))
+                .collect();
+            ranked.sort_by_key(|(rank, _)| *rank);
+            ranked.into_iter().map(|(_, g)| g.clone()).collect()
+        } else {
+            self.all_groups.clone()
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let full_screen = self.full_screen;
+        self.rows = self
+            .groups
+            .iter()
+            .map(|g| table_row(g, full_screen, now))
+            .collect();
+        let keep = keep.and_then(|name| self.groups.iter().position(|g| g.command == name));
         self.list
             .set_items(self.groups.len(), keep, self.visible_rows());
+    }
+
+    /// The selected Process Group's name.
+    fn selected_name(&self) -> Option<String> {
+        self.groups
+            .get(self.list.selected())
+            .map(|g| g.command.clone())
+    }
+
+    /// Fills the screen with the Process List, or goes back, keeping the
+    /// selection on its Process Group. The search starts empty each time.
+    fn toggle_full_screen(&mut self) {
+        let selected = self.selected_name();
+        self.full_screen = !self.full_screen;
+        self.query.clear();
+        self.input.reset();
+        self.show(selected);
+    }
+
+    /// The search changed: the best match is the first row shown.
+    fn search_changed(&mut self) {
+        self.input.reset();
+        self.show(None);
+        self.list.select(0, self.visible_rows());
+    }
+
+    /// Keys the full screen Process List handles itself: typing searches,
+    /// `⌫` edits the search while it has text, and Esc clears the search or
+    /// goes back. Other keys act as usual (`None`).
+    fn full_screen_key(&mut self, key: KeyEvent) -> Option<Vec<Effect>> {
+        if key.modifiers.contains(KeyModifiers::CONTROL) || key.kind != KeyEventKind::Press {
+            return None;
+        }
+        match key.code {
+            KeyCode::Esc if self.query.is_empty() => self.toggle_full_screen(),
+            KeyCode::Esc => {
+                self.query.clear();
+                self.search_changed();
+            }
+            KeyCode::Backspace if !self.query.is_empty() => {
+                self.query.pop();
+                self.search_changed();
+            }
+            KeyCode::Char(c) if !"[]|\\?{}".contains(c) => {
+                self.query.push(c);
+                self.search_changed();
+            }
+            _ => return None,
+        }
+        Some(Vec::new())
     }
 
     /// Selects the next Process Group after the selected one whose name
@@ -166,8 +253,9 @@ impl Dashboard {
         }
         self.sort = sort;
         if self.paused {
-            sort_groups(&mut self.groups, sort);
-            self.rows = self.groups.iter().map(table_row).collect();
+            sort_groups(&mut self.all_groups, sort);
+            let selected = self.selected_name().filter(|_| self.hold_selection);
+            self.show(selected);
         }
         Some(Effect::Sort(sort))
     }
@@ -189,14 +277,29 @@ impl Dashboard {
         if self.picker.is_some() {
             return self.picker_event(event);
         }
+        if let Event::Mouse(mouse) = event
+            && self.mouse
+            && mouse.kind == MouseEventKind::Up(MouseButton::Left)
+        {
+            let (row, columns) = self.layout().icon();
+            if i32::from(mouse.row) == row && columns.contains(&i32::from(mouse.column)) {
+                self.toggle_full_screen();
+                return Vec::new();
+            }
+        }
+        if let Event::Key(key) = event
+            && self.full_screen
+            && let Some(effects) = self.full_screen_key(key)
+        {
+            return effects;
+        }
         let actions = match event {
             Event::Key(key) if key.kind == ratatui::crossterm::event::KeyEventKind::Press => {
                 self.input.key(key)
             }
             Event::Mouse(mouse) if self.mouse => {
-                let layout = Layout::new(self.size.0, self.size.1);
                 self.input
-                    .mouse(mouse, layout.list_area(), self.list.base())
+                    .mouse(mouse, self.layout().list_area(), self.list.base())
             }
             Event::Resize(width, height) => {
                 self.size = (width, height);
@@ -425,8 +528,7 @@ impl Dashboard {
             }
             Action::Sort(sort) => return self.sort_by(sort),
             Action::HeaderClick(x) => {
-                let layout = Layout::new(self.size.0, self.size.1);
-                let column = ui::header_column(&layout, self.sort, x)?;
+                let column = ui::header_column(&self.layout(), self.sort, x)?;
                 return self.sort_by(self.sort.clicked(column));
             }
             Action::Find(c) => self.find(c),
@@ -475,6 +577,11 @@ impl Dashboard {
             sort: self.sort,
             paused: self.paused,
             help: self.help,
+            full_screen: self.full_screen.then(|| SearchView {
+                query: &self.query,
+                shown: self.groups.len(),
+                total: self.all_groups.len(),
+            }),
             details: self.details.as_ref().map(|(name, scroll)| DetailsView {
                 command: name,
                 group: self.details_group(),
@@ -483,19 +590,48 @@ impl Dashboard {
         }
     }
 
+    fn layout(&self) -> Layout {
+        Layout::for_mode(self.size.0, self.size.1, self.full_screen)
+    }
+
     /// Rows the Process List shows at the current screen size.
     fn visible_rows(&self) -> i64 {
-        Layout::new(self.size.0, self.size.1).list_height() as i64
+        self.layout().list_height() as i64
     }
 }
 
-fn table_row(group: &ProcessGroup) -> [String; 4] {
-    [
+/// A Process List row: vtop's four columns, and in full screen the group's
+/// resident memory, its user(s) and when its first process started.
+fn table_row(group: &ProcessGroup, full_screen: bool, now: u64) -> Vec<String> {
+    let mut row = vec![
         group.command.clone(),
         group.cpu_percent.clone(),
         group.count.to_string(),
         group.memory_percent.clone(),
-    ]
+    ];
+    if full_screen {
+        let bytes = group.processes.iter().map(|p| p.memory_bytes).sum();
+        let mut users: Vec<&str> = Vec::new();
+        for process in &group.processes {
+            if !process.user.is_empty() && !users.contains(&process.user.as_str()) {
+                users.push(&process.user);
+            }
+        }
+        let user = match users.as_slice() {
+            [] => "?".to_owned(),
+            [one] => (*one).to_owned(),
+            [first, rest @ ..] => format!("{first} +{}", rest.len()),
+        };
+        let start = group
+            .processes
+            .iter()
+            .map(|p| p.start_time)
+            .filter(|&t| t > 0)
+            .min()
+            .unwrap_or(0);
+        row.extend([details::bytes(bytes), user, details::started(start, now)]);
+    }
+    row
 }
 
 #[cfg(test)]
@@ -733,7 +869,7 @@ mod tests {
         // Sorting while paused re-sorts the frozen rows.
         let mut frozen = listed(&["a", "b"]);
         frozen[1].memory = 5.0;
-        dashboard.groups = frozen;
+        dashboard.all_groups = frozen;
         assert_eq!(
             press(&mut dashboard, KeyCode::Char(']')),
             vec![Effect::Sort(SortOrder::MEMORY)]
@@ -984,6 +1120,131 @@ mod tests {
         assert!(label(&dashboard).contains("(11–25 of 40)"));
         press(&mut dashboard, KeyCode::Home);
         assert!(label(&dashboard).contains("(1–15 of 40)"));
+    }
+
+    fn click_at(dashboard: &mut Dashboard, x: i32, y: i32) -> Vec<Effect> {
+        dashboard.handle_event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Up(MouseButton::Left),
+            column: x as u16,
+            row: y as u16,
+            modifiers: KeyModifiers::NONE,
+        }))
+    }
+
+    fn type_text(dashboard: &mut Dashboard, text: &str) {
+        for c in text.chars() {
+            press(dashboard, KeyCode::Char(c));
+        }
+    }
+
+    /// Clicks the maximize / minimize icon.
+    fn click_icon(dashboard: &mut Dashboard) {
+        let (row, columns) = dashboard.layout().icon();
+        assert_eq!(click_at(dashboard, columns.start + 1, row), vec![]);
+    }
+
+    fn full_screen_groups() -> Vec<ProcessGroup> {
+        let mut chrome = group_of("Google Chrome", 2);
+        chrome.processes[1].user = "root".into();
+        vec![chrome, group_of("zsh", 1), group_of("Code Helper", 3)]
+    }
+
+    #[test]
+    fn the_icon_fills_the_screen_with_the_process_list_and_back() {
+        let mut dashboard = Dashboard::new("parallax", true, (100, 30));
+        dashboard.tick(None, None, Some(&full_screen_groups()));
+        let text = screen_text(&dashboard, 100, 30);
+        assert!(text[16].ends_with("─[□]─┐"), "{}", text[16]);
+
+        click_icon(&mut dashboard);
+        let text = screen_text(&dashboard, 100, 30);
+        assert!(text[1].starts_with("┌─ Process List ─"), "{}", text[1]);
+        assert!(text[1].ends_with("─[_]─┐"), "{}", text[1]);
+        assert!(!text.join("\n").contains("CPU Usage"));
+        assert!(text[2].contains("Search: type to filter"), "{}", text[2]);
+        assert!(text[2].ends_with("3 of 3 │"), "{}", text[2]);
+        for title in [
+            "Command",
+            "CPU % ▼",
+            "Count",
+            "Memory %",
+            "Memory ",
+            "User",
+            "Started",
+        ] {
+            assert!(text[3].contains(title), "{title}: {}", text[3]);
+        }
+        let chrome = text.iter().find(|l| l.contains("Google Chrome")).unwrap();
+        assert!(chrome.contains("4 MB"), "{chrome}");
+        assert!(chrome.contains("alice +1"), "{chrome}");
+        assert!(text[29].contains("Esc Back"), "{}", text[29]);
+        assert!(text[29].contains("a-z Search"), "{}", text[29]);
+
+        click_icon(&mut dashboard);
+        let text = screen_text(&dashboard, 100, 30);
+        assert!(text[1].contains("CPU Usage"));
+        assert!(text[16].ends_with("─[□]─┐"), "{}", text[16]);
+    }
+
+    #[test]
+    fn typing_searches_fuzzily_and_esc_clears_then_goes_back() {
+        let mut dashboard = Dashboard::new("parallax", true, (100, 30));
+        dashboard.tick(None, None, Some(&full_screen_groups()));
+        click_icon(&mut dashboard);
+        // q types instead of quitting; "gch" matches Google Chrome only.
+        type_text(&mut dashboard, "qgch");
+        assert!(commands(&dashboard).is_empty());
+        press(&mut dashboard, KeyCode::Backspace);
+        press(&mut dashboard, KeyCode::Backspace);
+        press(&mut dashboard, KeyCode::Backspace);
+        press(&mut dashboard, KeyCode::Backspace);
+        assert_eq!(commands(&dashboard).len(), 3);
+        type_text(&mut dashboard, "HE");
+        // "Code Helper" contains "he"; "Google Chrome" only matches loosely.
+        assert_eq!(commands(&dashboard), ["Code Helper", "Google Chrome"]);
+        assert_eq!(selected(&dashboard), "Code Helper");
+        let text = screen_text(&dashboard, 100, 30);
+        assert!(text[2].contains("Search: HE_"), "{}", text[2]);
+        assert!(text[2].ends_with("2 of 3 │"), "{}", text[2]);
+        // The list still moves and sorts.
+        press(&mut dashboard, KeyCode::Down);
+        assert_eq!(selected(&dashboard), "Google Chrome");
+        // A refresh keeps the search.
+        dashboard.tick(None, None, Some(&full_screen_groups()));
+        assert_eq!(commands(&dashboard).len(), 2);
+
+        assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![]);
+        assert_eq!(commands(&dashboard).len(), 3);
+        assert!(dashboard.full_screen);
+        assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![]);
+        assert!(!dashboard.full_screen);
+        assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![Effect::Quit]);
+    }
+
+    #[test]
+    fn full_screen_kills_and_shows_details_of_the_matching_row() {
+        let mut dashboard = Dashboard::new("parallax", true, (100, 30));
+        dashboard.tick(None, None, Some(&full_screen_groups()));
+        click_icon(&mut dashboard);
+        type_text(&mut dashboard, "z");
+        // ⌫ edits the search while it has text, so it never starts ⌫⌫.
+        assert_eq!(press(&mut dashboard, KeyCode::Backspace), vec![]);
+        assert_eq!(press(&mut dashboard, KeyCode::Backspace), vec![]);
+        type_text(&mut dashboard, "zsh");
+        assert_eq!(press(&mut dashboard, KeyCode::Delete), vec![]);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Delete),
+            vec![Effect::Kill(group_of("zsh", 1))]
+        );
+        press(&mut dashboard, KeyCode::Enter);
+        assert!(
+            screen_text(&dashboard, 100, 30)
+                .join("\n")
+                .contains("┌─ zsh ─")
+        );
+        press(&mut dashboard, KeyCode::Esc);
+        assert!(dashboard.details.is_none());
+        assert!(dashboard.full_screen, "Esc closed Process Details only");
     }
 }
 

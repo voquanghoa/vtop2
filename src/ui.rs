@@ -28,8 +28,29 @@ const FOOTER_KEYS: [(&str, &str); 8] = [
     ("?", "Help"),
 ];
 
+/// The Footer's key bindings while the Process List fills the screen.
+const FULL_SCREEN_KEYS: [(&str, &str); 8] = [
+    ("Esc", "Back"),
+    ("a-z", "Search"),
+    ("⌫⌫", "Kill"),
+    ("↑↓", "Move"),
+    ("Enter", "Details"),
+    ("[", "CPU"),
+    ("]", "Mem"),
+    ("|", "Pause"),
+];
+
 /// Shown after the Process List's label while it is paused.
 pub const PAUSED_ICON: &str = "❚❚";
+
+/// On the Process List's top border, at the right: fill the screen with it,
+/// or go back.
+pub const MAXIMIZE_ICON: &str = "[□]";
+pub const MINIMIZE_ICON: &str = "[_]";
+
+/// The full screen Process List's extra columns, after vtop's four, with
+/// their minimum widths.
+pub const FULL_SCREEN_COLUMNS: [(&str, usize); 3] = [("Memory", 7), ("User", 12), ("Started", 6)];
 
 /// Everything the screen shows.
 pub struct ScreenModel<'a> {
@@ -41,8 +62,9 @@ pub struct ScreenModel<'a> {
     pub cpu: &'a History,
     pub memory: &'a History,
     pub zoom: ZoomLevel,
-    /// Process List rows: Command, CPU %, Count, Memory %.
-    pub rows: &'a [[String; 4]],
+    /// Process List rows: Command, CPU %, Count, Memory %, and in full
+    /// screen the [`FULL_SCREEN_COLUMNS`].
+    pub rows: &'a [Vec<String>],
     /// Index of the selected row.
     pub selected: usize,
     /// Index of the first visible row.
@@ -57,6 +79,17 @@ pub struct ScreenModel<'a> {
     pub help: bool,
     /// Process Details, while open.
     pub details: Option<DetailsView<'a>>,
+    /// The Process List fills the screen, filtered by this search.
+    pub full_screen: Option<SearchView<'a>>,
+}
+
+/// The full screen Process List's search: the query, and how many Process
+/// Groups match it out of how many.
+#[derive(Debug, Clone, Copy)]
+pub struct SearchView<'a> {
+    pub query: &'a str,
+    pub shown: usize,
+    pub total: usize,
 }
 
 /// Process Details: the group's name, the group itself while it still
@@ -88,6 +121,10 @@ pub struct Layout {
     pub bottom_height: i32,
     pub process_left: i32,
     pub process_width: i32,
+    /// Rows above the column header inside the Process List: the search
+    /// line in full screen.
+    pub search_rows: i32,
+    pub full_screen: bool,
 }
 
 impl Layout {
@@ -103,19 +140,53 @@ impl Layout {
             bottom_height: graph_height - 2,
             process_left: cols / 2,
             process_width: cols - memory_width,
+            search_rows: 0,
+            full_screen: false,
         }
+    }
+
+    /// The Process List alone between the Header and the Footer, with a
+    /// search line above its column header.
+    pub fn full_screen(cols: u16, rows: u16) -> Self {
+        let (cols, rows) = (i32::from(cols), i32::from(rows));
+        Layout {
+            cols,
+            rows,
+            graph_height: 0,
+            memory_width: 0,
+            bottom_height: (rows - 2).max(0),
+            process_left: 0,
+            process_width: cols,
+            search_rows: 1,
+            full_screen: true,
+        }
+    }
+
+    pub fn for_mode(cols: u16, rows: u16, full_screen: bool) -> Self {
+        if full_screen {
+            Self::full_screen(cols, rows)
+        } else {
+            Self::new(cols, rows)
+        }
+    }
+
+    /// The maximize / minimize icon: its row and columns.
+    pub fn icon(&self) -> (i32, std::ops::Range<i32>) {
+        let right = self.process_left + self.process_width - 2;
+        let width = MAXIMIZE_ICON.chars().count() as i32;
+        (self.graph_height + 1, right - width..right)
     }
 
     /// Rows the Process List can show at once.
     pub fn list_height(&self) -> usize {
-        (self.bottom_height - 3).max(0) as usize
+        (self.bottom_height - 3 - self.search_rows).max(0) as usize
     }
 
     /// The Process List's rows on screen: left, top, width, height.
     pub fn list_area(&self) -> (i32, i32, i32, i32) {
         (
             self.process_left + 1,
-            self.graph_height + 3,
+            self.graph_height + 3 + self.search_rows,
             self.process_width - 2,
             self.list_height() as i32,
         )
@@ -144,13 +215,21 @@ fn canvas_size(width: i32, height: i32) -> (usize, usize) {
 }
 
 /// The Process List text for the current layout.
-pub fn process_table(layout: &Layout, rows: &[[String; 4]], sort: SortOrder) -> Table {
-    table::draw_table(rows, layout.table_width(), &column_titles(sort))
+pub fn process_table(layout: &Layout, rows: &[Vec<String>], sort: SortOrder) -> Table {
+    let mut titles = column_titles(sort);
+    let mut min_widths = vec![0; titles.len()];
+    if layout.full_screen {
+        for (title, min) in FULL_SCREEN_COLUMNS {
+            titles.push(title.to_owned());
+            min_widths.push(min);
+        }
+    }
+    table::draw_table(rows, layout.table_width(), &titles, &min_widths)
 }
 
-/// The column names, with an arrow on the one the list is sorted by.
-pub fn column_titles(sort: SortOrder) -> [String; 4] {
-    let mut titles = table::COLUMNS.map(String::from);
+/// vtop's column names, with an arrow on the one the list is sorted by.
+pub fn column_titles(sort: SortOrder) -> Vec<String> {
+    let mut titles: Vec<String> = table::COLUMNS.map(String::from).into();
     let column = SortColumn::ALL
         .iter()
         .position(|c| *c == sort.column)
@@ -164,11 +243,11 @@ pub fn header_column(layout: &Layout, sort: SortOrder, x: i32) -> Option<SortCol
     let x = usize::try_from(x).ok()?;
     let table = process_table(layout, &[], sort);
     let index = table.spans.iter().position(|span| span.contains(&x))?;
-    Some(SortColumn::ALL[index])
+    SortColumn::ALL.get(index).copied()
 }
 
 pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
-    let layout = Layout::new(cols, rows);
+    let layout = Layout::for_mode(cols, rows, model.full_screen.is_some());
     let theme = model.theme;
     let mut screen = Screen::new(cols, rows);
     let border = |c: TermColour| Some(Attr::fg(c));
@@ -214,7 +293,12 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
 
     // Footer.
     let mut footer = String::new();
-    for (key, action) in FOOTER_KEYS {
+    let keys: &[(&str, &str)] = if layout.full_screen {
+        &FULL_SCREEN_KEYS
+    } else {
+        &FOOTER_KEYS
+    };
+    for (key, action) in keys {
         footer.push_str(&format!(
             "  {{white-bg}}{{black-fg}}{key}{{/black-fg}}{{/white-bg}} {action}"
         ));
@@ -232,35 +316,9 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     }
     .render(&mut screen);
 
-    // Memory Chart, then CPU Chart, then Process List: the order vtop's
-    // re-appends left them in.
-    let (w, h) = layout.memory_canvas();
-    let memory = Element {
-        left: 0,
-        top: layout.graph_height + 1,
-        width: layout.memory_width,
-        height: layout.bottom_height,
-        style: Attr::fg(theme.chart),
-        border: border(theme.chart_border),
-        content: chart_content(model.memory, model.zoom, w, h),
-        ..Element::default()
-    };
-    memory.render(&mut screen);
-    memory.label(" Memory Usage ").render(&mut screen);
-
-    let (w, h) = layout.cpu_canvas();
-    let cpu = Element {
-        left: 0,
-        top: 1,
-        width: layout.cols,
-        height: layout.graph_height,
-        style: Attr::fg(theme.chart),
-        border: border(theme.chart_border),
-        content: chart_content(model.cpu, model.zoom, w, h),
-        ..Element::default()
-    };
-    cpu.render(&mut screen);
-    cpu.label(" CPU Usage ").render(&mut screen);
+    if !layout.full_screen {
+        render_charts(&mut screen, model, &layout);
+    }
 
     let table = process_table(&layout, model.rows, model.sort);
     let processes = Element {
@@ -270,7 +328,10 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         height: layout.bottom_height,
         style: Attr::fg(theme.table),
         border: border(theme.table_border),
-        content: table.title.clone(),
+        content: match model.full_screen {
+            Some(search) => format!("{}{}", search_line(search), table.title),
+            None => table.title.clone(),
+        },
         ..Element::default()
     };
     processes.render(&mut screen);
@@ -278,7 +339,7 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     // The list sits under the header row, inside the border.
     let list = Element {
         left: processes.left + 1,
-        top: processes.top + 2,
+        top: processes.top + 2 + layout.search_rows,
         width: layout.process_width - 2,
         height: layout.list_height() as i32,
         ..Element::default()
@@ -316,6 +377,21 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     } else {
         processes.label(" Process List ").render(&mut screen);
     }
+    let (icon_row, icon_columns) = layout.icon();
+    Element {
+        left: icon_columns.start,
+        top: icon_row,
+        width: icon_columns.end - icon_columns.start,
+        height: 1,
+        content: if layout.full_screen {
+            MINIMIZE_ICON
+        } else {
+            MAXIMIZE_ICON
+        }
+        .to_owned(),
+        ..Element::default()
+    }
+    .render(&mut screen);
 
     if let Some(view) = model.picker {
         render_picker(&mut screen, theme, view, cols, rows);
@@ -327,6 +403,51 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         render_help(&mut screen, theme, cols, rows);
     }
     screen
+}
+
+/// The search line above the full screen Process List's header.
+fn search_line(search: SearchView) -> String {
+    let hint = if search.query.is_empty() {
+        "{bold}Search:{/bold} type to filter".to_owned()
+    } else {
+        // The query never holds `{` or `}`, so it cannot form a tag.
+        format!("{{bold}}Search:{{/bold}} {}_", search.query)
+    };
+    format!(" {hint}{{|}}{} of {} \n", search.shown, search.total)
+}
+
+fn render_charts(screen: &mut Screen, model: &ScreenModel, layout: &Layout) {
+    let theme = model.theme;
+    let border = |c: TermColour| Some(Attr::fg(c));
+    // Memory Chart, then CPU Chart, then Process List: the order vtop's
+    // re-appends left them in.
+    let (w, h) = layout.memory_canvas();
+    let memory = Element {
+        left: 0,
+        top: layout.graph_height + 1,
+        width: layout.memory_width,
+        height: layout.bottom_height,
+        style: Attr::fg(theme.chart),
+        border: border(theme.chart_border),
+        content: chart_content(model.memory, model.zoom, w, h),
+        ..Element::default()
+    };
+    memory.render(screen);
+    memory.label(" Memory Usage ").render(screen);
+
+    let (w, h) = layout.cpu_canvas();
+    let cpu = Element {
+        left: 0,
+        top: 1,
+        width: layout.cols,
+        height: layout.graph_height,
+        style: Attr::fg(theme.chart),
+        border: border(theme.chart_border),
+        content: chart_content(model.cpu, model.zoom, w, h),
+        ..Element::default()
+    };
+    cpu.render(screen);
+    cpu.label(" CPU Usage ").render(screen);
 }
 
 /// Process Details, on top of everything, in the Process List's colours.

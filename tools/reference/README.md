@@ -18,9 +18,12 @@ the process list are pinned. Some scenarios then press keys, use the mouse
 or resize the terminal, and the screen is snapshotted after the draw tick that
 follows each step. The only edits to `app.js` are vtop2's intended
 differences: the header says "vtop2", the footer shows the vtop2 URL and
-lists `t`, a resize lays out the Footer and load average again and keeps the
-selection, and vtop loads vtop2's theme files (seti and certs borders).
-`child_process` is stubbed, so `dd` cannot kill anything.
+vtop2's keys, the sort column carries `▼`, the Process List border carries
+the `[□]` maximize icon, a resize lays out the Footer and load average again
+and keeps the selection, and vtop loads vtop2's theme files (seti and certs
+borders). vtop is driven with vtop's keys and vtop2 with the equivalent
+vtop2 keys (docs/adr/0009-own-key-bindings.md). `child_process` is stubbed,
+so `dd` cannot kill anything.
 
 Regenerate the fixtures (requires Node.js):
 

@@ -45,6 +45,7 @@ src/
   config.rs          Config file: the saved theme (not in vtop)
   help.rs            The `?` help popup's text and geometry (not in vtop)
   details.rs         Process Details' rows and geometry (not in vtop)
+  fuzzy.rs           The Full Screen Process List's fuzzy search (not in vtop)
 themes/*.json        Copied from vtop (credited in NOTICE); seti/certs borders changed
 tests/               Snapshot and unit tests
 ```
@@ -133,6 +134,15 @@ not cover them, so they have their own tests.
   so when the group exits. `⌫` / `Delete` once, or the Kill button, kills
   the group (the popup is the confirmation); `Esc`, `Enter`, `q`, Close or a
   click outside close it.
+- **Full Screen Process List** (the `[□]` icon on the Process List's top
+  border; vtop's screen carries it too, so the reference still matches): the
+  Process List between the Header and the Footer, with Memory, User and
+  Started columns (dropped from the right when narrow) and a search line.
+  Typing filters the Process Groups fuzzily (characters in order, ignoring
+  case and spaces), prefix matches first, then substring matches, then the
+  rest, each in Sort Order. `⌫` edits the search while it has text; `Esc`
+  clears it, then goes back, as does the `[_]` icon. `q` is typed, not quit.
+  Other keys work as usual; the Footer lists the full screen keys.
 - **Help** (`?`): a centred popup listing the keys (not mouse actions), closed by `Esc`, `?`,
   `q`, `Enter` or a click.
 - **Theme Picker** (`\`): a centred popup listing the bundled themes, in the

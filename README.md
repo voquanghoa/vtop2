@@ -76,6 +76,16 @@ alias oldtop="/usr/bin/top"
 With a mouse, scroll or click in the process list, and click a column header
 to sort by it (click again to reverse; `▼`/`▲` marks the sorted column).
 
+### Full screen process list
+
+Click `[□]` at the top right of the process list to fill the screen with it.
+It then shows more columns (resident memory, user, start time) and a search
+line: type to filter the list fuzzily (`gch` finds "Google Chrome Helper";
+names starting with or containing what you type come first). `⌫` edits the
+search, `Esc` clears it, and `Esc` on an empty search, or clicking `[_]`, goes
+back. Moving, `Enter` details, `⌫⌫` / `Delete` twice (with an empty search),
+sorting and pause work as usual; `q` is typed into the search.
+
 ## Themes
 
 `acid`, `becca`, `brew`, `certs`, `dark`, `gooey`, `gruvbox`, `monokai`,
@@ -121,7 +131,8 @@ vtop2 matches vtop's screen, with these deliberate changes:
 - There is no `u` self-upgrade key yet.
 - `\` opens a Theme Picker (vtop had no way to change theme while running),
   `?` shows help, `|` pauses the process list, `Enter` shows process details,
-  and any column can be sorted.
+  any column can be sorted, and the process list can fill the screen with a
+  fuzzy search.
 - The seti and certs themes draw grey borders; vtop's black ones vanished on
   dark terminals.
 

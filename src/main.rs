@@ -7,6 +7,7 @@ mod colour;
 mod config;
 mod dashboard;
 mod details;
+mod fuzzy;
 mod help;
 mod input;
 mod list;

@@ -18,12 +18,18 @@ pub struct Table {
     pub spans: Vec<std::ops::Range<usize>>,
 }
 
-/// Lays out `rows` (one value per column in [`COLUMNS`]) in `width`
-/// characters under `titles` (the column names, plus vtop2's sort arrow).
-/// Every column but Command is as wide as its title plus padding, and Command
-/// takes the rest. While Command would be narrower than 12, the right-most
-/// remaining column is dropped.
-pub fn draw_table(rows: &[[String; 4]], width: usize, titles: &[String; 4]) -> Table {
+/// Lays out `rows` (one value per title) in `width` characters under
+/// `titles` (vtop's [`COLUMNS`] plus vtop2's sort arrow, and in the full
+/// screen Process List more columns). Every column but Command (the first)
+/// is as wide as its title, or `min_widths` if wider, plus padding, and
+/// Command takes the rest. While Command would be narrower than 12, the
+/// right-most remaining column is dropped.
+pub fn draw_table<R: AsRef<[String]>>(
+    rows: &[R],
+    width: usize,
+    titles: &[String],
+    min_widths: &[usize],
+) -> Table {
     let padding = if width > 80 {
         3
     } else if width > 50 {
@@ -34,9 +40,9 @@ pub fn draw_table(rows: &[[String; 4]], width: usize, titles: &[String; 4]) -> T
 
     // vtop worked on the reversed column list, shifting off its front (the
     // right-most column) until Command was wide enough.
-    let mut shown = COLUMNS.len();
+    let mut shown = titles.len();
     let lengths = loop {
-        let mut lengths = [0usize; 4];
+        let mut lengths = vec![0usize; titles.len()];
         let mut used = 0usize;
         let mut command = 0isize;
         for column in (0..shown).rev() {
@@ -45,7 +51,8 @@ pub fn draw_table(rows: &[[String; 4]], width: usize, titles: &[String; 4]) -> T
                 lengths[0] = command.max(0) as usize;
                 used = (used as isize + command) as usize;
             } else {
-                lengths[column] = titles[column].chars().count() + padding;
+                let min = min_widths.get(column).copied().unwrap_or(0);
+                lengths[column] = titles[column].chars().count().max(min) + padding;
                 used += lengths[column];
             }
         }
@@ -72,6 +79,7 @@ pub fn draw_table(rows: &[[String; 4]], width: usize, titles: &[String; 4]) -> T
     let body = rows
         .iter()
         .map(|row| {
+            let row = row.as_ref();
             (0..shown)
                 .map(|column| {
                     cell(&row[column], lengths[column])
@@ -111,7 +119,7 @@ mod tests {
 
     #[test]
     fn all_columns_fit_on_a_wide_table() {
-        let table = draw_table(&[row("Google Chrome Helper")], 37, &titles());
+        let table = draw_table(&[row("Google Chrome Helper")], 37, &titles(), &[]);
         assert_eq!(
             table.title,
             "{bold} Command         CPU % Count Memory %{/bold}\n"
@@ -125,14 +133,14 @@ mod tests {
 
     #[test]
     fn narrow_tables_drop_columns_from_the_right() {
-        let table = draw_table(&[row("Google Chrome")], 20, &titles());
+        let table = draw_table(&[row("Google Chrome")], 20, &titles(), &[]);
         assert_eq!(table.title, "{bold} Command       CPU %{/bold}\n");
         assert_eq!(table.body, vec![" Google Chrome 12.5 ".to_owned()]);
     }
 
     #[test]
     fn padding_grows_with_width() {
-        let table = draw_table(&[], 81, &titles());
+        let table = draw_table::<[String; 4]>(&[], 81, &titles(), &[]);
         assert!(table.title.contains(" CPU %   "));
     }
 }

@@ -260,6 +260,19 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
         processListSelection.select(keptSelection)
         processListSelection.focus()`)
 
+  // vtop2's maximize icon on the Process List's top border, drawn after
+  // the list and its label.
+  substitute("        processList.setLabel(` ${charts[2].plugin.title} `)", `        processList.setLabel(\` \${charts[2].plugin.title} \`)
+        if (screen.vtop2Icon) screen.remove(screen.vtop2Icon)
+        screen.vtop2Icon = blessed.box({
+          top: processList.atop,
+          left: processList.aleft + processList.width - 5,
+          width: 3,
+          height: 1,
+          content: '[□]'
+        })
+        screen.append(screen.vtop2Icon)`)
+
   process.argv = [process.argv[0], appFile, '--theme', theme, '--update-interval', String(UPDATE_INTERVAL)]
   const app = new Module(appFile, module)
   app.filename = appFile

@@ -58,6 +58,11 @@ pub struct Input {
 }
 
 impl Input {
+    /// Forgets the previous key, so the next `⌫` starts a new `⌫⌫`.
+    pub fn reset(&mut self) {
+        self.last_was_delete = false;
+    }
+
     /// The actions for one key press.
     pub fn key(&mut self, event: KeyEvent) -> Vec<Action> {
         let ctrl = event.modifiers.contains(KeyModifiers::CONTROL);
