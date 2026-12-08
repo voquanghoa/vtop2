@@ -1,0 +1,30 @@
+mod app;
+mod cli;
+
+use std::io;
+
+use clap::Parser;
+use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture};
+use ratatui::crossterm::execute;
+
+use crate::app::App;
+use crate::cli::Cli;
+
+fn main() -> io::Result<()> {
+    let cli = Cli::parse();
+
+    // ratatui::init enters the alternate screen and raw mode, and installs a
+    // panic hook that restores the terminal before the panic message prints.
+    let mut terminal = ratatui::init();
+    if cli.mouse {
+        execute!(io::stdout(), EnableMouseCapture)?;
+    }
+
+    let result = App::new(&cli).run(&mut terminal);
+
+    if cli.mouse {
+        let _ = execute!(io::stdout(), DisableMouseCapture);
+    }
+    ratatui::restore();
+    result
+}

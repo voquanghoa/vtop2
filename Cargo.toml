@@ -1,0 +1,14 @@
+[package]
+name = "vtop2"
+version = "0.1.0"
+edition = "2024"
+description = "A graphical activity monitor for the command line, inspired by vtop"
+license = "MIT"
+repository = "https://github.com/voquanghoa/vtop2"
+readme = "README.md"
+keywords = ["top", "monitor", "tui", "cpu", "process"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+ratatui = "0.30.2"
