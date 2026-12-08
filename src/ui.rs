@@ -76,6 +76,16 @@ impl Layout {
         (self.bottom_height - 3).max(0) as usize
     }
 
+    /// The Process List's rows on screen: left, top, width, height.
+    pub fn list_area(&self) -> (i32, i32, i32, i32) {
+        (
+            self.process_left + 1,
+            self.graph_height + 3,
+            self.process_width - 2,
+            self.list_height() as i32,
+        )
+    }
+
     /// Characters per Process List row.
     pub fn table_width(&self) -> usize {
         (self.process_width - 3).max(0) as usize

@@ -66,7 +66,12 @@ alias oldtop="/usr/bin/top"
 | `←` / `h`         | Zoom the charts in                     |
 | `→` / `l`         | Zoom the charts out                    |
 | `dd`              | Kill all processes in the selected group |
+| `Ctrl+U` / `Ctrl+D` | Move half a page up / down           |
+| `Ctrl+B` / `Ctrl+F` | Move a page up / down                |
+| `H` / `M` / `L`   | Top / middle / bottom of the view (as in vtop, `H`/`L` also zoom and `M` also sorts by memory) |
 | `q`, `Esc`, `Ctrl+C` | Quit                                |
+
+With a mouse, scroll or click in the process list.
 
 ## Themes
 
@@ -92,7 +97,8 @@ vtop2 matches vtop's screen and key bindings, with these deliberate changes:
 - The memory chart is correct on macOS. In vtop it was miscalculated and sat near 0%.
 - `dd` signals exactly the processes in the selected group. vtop ran `killall`
   through a shell instead.
-- The selection stays on the same process group when the list re-sorts.
+- Once you pick a row, the selection stays on that process group when the list re-sorts.
+- Resizing the terminal keeps the selection and lays the whole screen out again.
 - There is no `u` self-upgrade key yet.
 
 The reasons are recorded in [`docs/adr/`](docs/adr).

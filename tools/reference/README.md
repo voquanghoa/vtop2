@@ -10,6 +10,7 @@ the libraries it used (drawille 1.1.0, blessed 0.1.81), with fixed inputs, and s
 | `process.js` | `tests/fixtures/process.json` | `sensors::process::reference_tests` (Rust) |
 | `colour.js` | `tests/fixtures/colour.json` | `colour::reference_tests` (Rust) |
 | `screen.js` | `tests/fixtures/screen.json` | `ui::reference_tests` (Rust) |
+| `list.js` | `tests/fixtures/list.json` | `list::reference_tests` (Rust) |
 
 `screen.js` runs vtop's real `app.js` (from the `vtop` npm package) inside
 blessed with a fake terminal. Hostname, clock, load average, sensor values and
@@ -25,6 +26,7 @@ node chart.js > ../../tests/fixtures/chart.json
 node process.js > ../../tests/fixtures/process.json
 node colour.js > ../../tests/fixtures/colour.json
 node screen.js > ../../tests/fixtures/screen.json
+node list.js > ../../tests/fixtures/list.json
 ```
 
 The fixtures are committed, so `cargo test` does not need Node.js.

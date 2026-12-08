@@ -57,8 +57,6 @@ pub struct ZoomLevel {
     exponent: i8,
 }
 
-// The zoom keys arrive with keyboard handling (PLAN.md phase 6).
-#[allow(dead_code)]
 impl ZoomLevel {
     const MIN_EXPONENT: i8 = -3;
     const MAX_EXPONENT: i8 = 3;

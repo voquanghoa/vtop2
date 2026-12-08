@@ -68,11 +68,20 @@ The details below must be reproduced exactly.
 - Grouping: macOS uses the basename of the command, Linux uses the part before the first `/` of the kernel's command name.
 - Group CPU % = the sum of per-process CPU ÷ the number of logical cores, formatted to one decimal place. Memory % = the sum of per-process memory, formatted to one decimal place. Both columns sort descending.
 - The selected row uses `theme.table.items.selected`; other rows use `theme.table.items.item`.
-- For 1 s after `j`/`k`/`↑`/`↓`, table refreshes are paused, as in vtop.
+- The Process List is replaced on every draw tick through blessed's `setItems`, which re-scrolls so the selected row is in view (src/list.rs). vtop also meant to pause table refreshes for 1 s after `j`/`k`, but its check compared the key object with a string, so the pause never happened. vtop2 leaves it out too.
 
 **Timing:** draw every `--update-interval` ms (default 300). The CPU and memory sensors poll every 200 ms and processes every 2000 ms. The header clock and load average update every 1 s.
 
-**Keys:** `q`, `Esc` and `Ctrl+C` quit. `c` and `m` switch the Sort Order, re-poll and select the first row. `dd` performs a Kill Group. The `j k ↑ ↓ g G h l ← →` keys work as described in the README. The mouse can click to select and scroll the Process List, unless `--no-mouse` is given.
+**Keys:** vtop's own handler runs first, then the Process List's blessed bindings (`keys: true, vi: true`), so one key can do both:
+- `q`, `Esc` and `Ctrl+C` quit.
+- `c` and `m` switch the Sort Order, re-poll, and select the first row 200 ms later.
+- `dd` performs a Kill Group.
+- `h`/`←` and `l`/`→` zoom.
+- `k`/`↑` and `j`/`↓` move the selection. `g`/`G` jump to the first/last row.
+- `Ctrl+U`/`Ctrl+D` move half a page and `Ctrl+B`/`Ctrl+F` a whole page.
+- `H`/`M`/`L` go to the top, middle or bottom of the view. Because vtop matched on the key name, `H` also zooms in, `L` zooms out and `M` sorts by memory.
+
+**Mouse** (unless `--no-mouse`): over the Process List, the wheel moves the selection by 2 rows and a click selects a row.
 
 **CLI:** `-t/--theme` (default `parallax`; an unknown theme prints `The theme '<x>' does not exist.` and exits with code 1), `--no-mouse`, `--quit-after <s>`, `--update-interval <ms>`, `-V/--version`.
 
@@ -82,7 +91,10 @@ The details below must be reproduced exactly.
 | ------------------------------------------------ | -------------------------------------- | ------------------ |
 | macOS memory computed with `^` (XOR) and the wrong units | Used/total memory from `sysinfo`       | Bug ([ADR 0001](docs/adr/0001-sysinfo-instead-of-ps.md)) |
 | `dd` runs `killall "<name>"` through a shell     | SIGTERM to the group's PIDs            | Security ([ADR 0006](docs/adr/0006-kill-group-by-pid.md)) |
-| Selection sticks to the row index                | Selection follows the Process Group    | Prevents killing the wrong group ([ADR 0005](docs/adr/0005-selection-follows-process-group.md)) |
+| Selection sticks to the row index                | Once chosen, selection follows the Process Group | Prevents killing the wrong group ([ADR 0005](docs/adr/0005-selection-follows-process-group.md)) |
+| `Ctrl+D` counts as the `d` of `dd`               | Only plain `d` presses form `dd`       | `Ctrl+D` (half page down) twice killed a group |
+| `dd` on macOS's `kernel_task` (PID 0)            | PID 0 is never signalled               | `kill(0, …)` would signal vtop2's own process group |
+| Resize: Footer and load average stay where they were, selection resets | Everything is laid out again, selection kept | Bug |
 | npm update check, `u` key, upgrade banner        | Removed for now                        | No release channel yet (issue) |
 | Footer links to `parall.ax/vtop`                 | Links to the vtop2 repository          | Different project  |
 | Header says `vtop`                               | Header says `vtop2`                    | Different project  |
@@ -109,7 +121,7 @@ Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
 - [ ] The Process List columns, padding, bold header and selected-row colours match.
 - [ ] Narrowing the terminal drops columns at the same widths as vtop.
 - [ ] The Footer key styling and the right-aligned URL match.
-- [ ] Resizing keeps the chart history.
+- [ ] Resizing keeps the chart history and the selection.
 - [ ] `c`/`m` sorting, `g`/`G`, `j`/`k` and the mouse behave the same.
 - [ ] `dd` terminates the group, and no other processes.
 

@@ -7,8 +7,6 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use super::Platform;
 
 /// Which column orders the Process List. Always descending.
-// `c` / `m` arrive with keyboard handling (PLAN.md phase 6).
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SortOrder {
     #[default]
@@ -41,6 +39,28 @@ pub struct ProcessGroup {
     pub pids: Vec<u32>,
     cpu: f64,
     memory: f64,
+}
+
+impl ProcessGroup {
+    /// Kill Group: sends SIGTERM to every process in the group
+    /// (docs/adr/0006-kill-group-by-pid.md). Failures, such as processes owned
+    /// by another user, are ignored as vtop ignored them.
+    pub fn terminate(&self) {
+        for &pid in &self.pids {
+            // PID 0 is macOS's kernel_task, and kill(0, …) would signal
+            // vtop2's own process group instead.
+            let Ok(pid) = libc::pid_t::try_from(pid) else {
+                continue;
+            };
+            if pid <= 0 {
+                continue;
+            }
+            // SAFETY: kill only sends a signal; it touches no memory of ours.
+            unsafe {
+                libc::kill(pid, libc::SIGTERM);
+            }
+        }
+    }
 }
 
 /// The Process Group a command belongs to, as vtop derived it from
@@ -143,12 +163,10 @@ impl ProcessSensor {
         })
     }
 
-    #[allow(dead_code)] // PLAN.md phase 6
     pub fn sort(&self) -> SortOrder {
         self.sort
     }
 
-    #[allow(dead_code)] // PLAN.md phase 6
     pub fn set_sort(&mut self, sort: SortOrder) {
         self.sort = sort;
     }
@@ -248,6 +266,33 @@ mod tests {
         assert_eq!(groups[0].command, "a");
         assert_eq!(groups[0].pids, vec![1, 3]);
         assert_eq!(groups[1].pids, vec![2]);
+    }
+
+    #[test]
+    fn terminate_signals_every_pid_and_skips_pid_zero() {
+        let mut children: Vec<_> = (0..2)
+            .map(|_| {
+                std::process::Command::new("sleep")
+                    .arg("30")
+                    .spawn()
+                    .unwrap()
+            })
+            .collect();
+        let group = ProcessGroup {
+            command: "sleep".into(),
+            cpu_percent: "0.0".into(),
+            count: 3,
+            memory_percent: "0.0".into(),
+            pids: vec![0, children[0].id(), children[1].id()],
+            cpu: 0.0,
+            memory: 0.0,
+        };
+        group.terminate(); // still running afterwards: pid 0 was not signalled
+        for child in &mut children {
+            let status = child.wait().unwrap();
+            use std::os::unix::process::ExitStatusExt;
+            assert_eq!(status.signal(), Some(libc::SIGTERM));
+        }
     }
 
     #[test]
