@@ -38,7 +38,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      # A self-hosted runner keeps its build directory between runs, and
+      # saving the cache there hung in its post step.
       - uses: Swatinem/rust-cache@v2
+        if: matrix.name != 'macos'
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
