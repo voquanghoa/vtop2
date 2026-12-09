@@ -28,6 +28,10 @@ include = ["NOTICE", "THIRD-PARTY-LICENSES"]
 github-build-setup = "../build-setup.yml"
 # Pull requests only run the plan step, on a GitHub-hosted runner.
 pr-run-mode = "plan"
+# Sign the macOS binaries with the Developer ID certificate in the
+# CODESIGN_CERTIFICATE, CODESIGN_CERTIFICATE_PASSWORD and CODESIGN_IDENTITY
+# secrets. dist does not notarize; .github/workflows/notarize.yml does.
+macos-sign = true
 # release.yml is edited by hand in one place: the author of the tap's commits
 # (publish-homebrew-formula). After `dist generate`, set it again.
 allow-dirty = ["ci"]

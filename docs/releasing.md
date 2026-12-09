@@ -38,9 +38,37 @@ then push the tag (`git tag v0.1.0 && git push origin v0.1.0`). A pull request
 only runs the plan step of the workflow, so a broken configuration shows
 before the merge.
 
+## macOS signing and notarization
+
+The release signs and notarizes the macOS binaries, so macOS does not warn
+about a copy downloaded with a browser. Homebrew installs never needed it.
+
+- **Signing:** `macos-sign = true` in `dist-workspace.toml` makes dist sign
+  each macOS binary during the build, with a Developer ID Application
+  certificate. It reads three repository secrets: `CODESIGN_CERTIFICATE` (the
+  `.p12` file, base64), `CODESIGN_CERTIFICATE_PASSWORD` and `CODESIGN_IDENTITY`
+  (the certificate name, `Developer ID Application: <name> (<TEAMID>)`).
+- **Notarization:** dist does not do this. `.github/workflows/notarize.yml`
+  runs after the Release workflow succeeds for a tag. It downloads the macOS
+  archives from the GitHub Release, checks that each binary has a Developer ID
+  signature, the hardened runtime and a secure timestamp, and sends it to
+  Apple with `notarytool`. It needs the secrets `APPLE_ID`, `APPLE_TEAM_ID`
+  and `APPLE_APP_PASSWORD` (an app-specific password of that Apple ID). The
+  Apple ID must be a member of the team that owns the certificate.
+- The archives do not change. A bare command-line binary cannot carry a
+  notarization ticket, so macOS asks Apple online when it first runs a
+  downloaded copy.
+- The notarize workflow runs after the release is published. If it fails, the
+  release stays public with signed but not notarized binaries. Fix the cause
+  and run the failed workflow again; it needs no new release.
+- The certificate expires after five years. Make a new one and replace the
+  three `CODESIGN_` secrets before that date.
+
 ## Not done yet
 
-- [ ] macOS signing and notarization (next step).
+- [ ] Confirm signing and notarization on a real release (first with
+      `v0.1.1`), then remove the note about unsigned macOS binaries from the
+      README.
 - [ ] Publishing to crates.io, after 1.0.0 (the name `vtop2` was free on
       2026-12-09). A crates.io version can be yanked but never deleted or
       replaced.
