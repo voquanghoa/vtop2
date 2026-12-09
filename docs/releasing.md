@@ -25,7 +25,13 @@ GitHub-hosted runners and does these steps:
 4. It pushes the Homebrew formula to `voquanghoa/homebrew-tap`, with the
    `HOMEBREW_TAP_TOKEN` secret.
 
-Users then run `brew install voquanghoa/tap/vtop2`.
+Users then run `brew install voquanghoa/tap/vtop2` (macOS and Linux), or the
+Linux script `install.sh` in the repository root. The script downloads
+`vtop2-<x86_64|aarch64>-unknown-linux-musl.tar.xz` and its `.sha256` file from
+the latest release, so if dist changes these names, change the script too.
+Before the first release, the tap needs a `main` branch with one commit (for
+example a README). On an empty tap, `publish-homebrew-formula` fails because
+`actions/checkout` finds no branch.
 
 To make a release: set `version` in `Cargo.toml`, merge that change to `main`,
 then push the tag (`git tag v0.1.0 && git push origin v0.1.0`). A pull request

@@ -22,45 +22,57 @@ A graphical activity monitor for the command line, written in Rust.
 
 Supported platforms: **Linux** and **macOS**.
 
-## Building and running
+## Install
 
-vtop2 has no prebuilt binaries yet, so you build it from source.
+### macOS
 
-### 1. Install the prerequisites
-
-- **Rust toolchain** (provides `cargo`). Install it with
-  [rustup](https://rustup.rs), then restart your shell so `cargo` is on your `PATH`:
-
-  ```sh
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-  cargo --version   # check that it works
-  ```
-
-  vtop2 needs Rust 1.95 or newer (`rust-version` in `Cargo.toml`). The
-  dependency `sysinfo` sets this minimum. If you already have rustup, run
-  `rustup update stable`.
-- **A C linker and compiler.** macOS: run `xcode-select --install`.
-  Debian/Ubuntu: `sudo apt install build-essential`. Fedora: `sudo dnf install gcc`.
-- **git**, to clone the repository.
-
-### 2. Build and run
+Install with [Homebrew](https://brew.sh):
 
 ```sh
-git clone https://github.com/voquanghoa/vtop2.git
-cd vtop2
-cargo run --release
+brew install voquanghoa/tap/vtop2
 ```
 
-The first build downloads and compiles the dependencies, so it takes a while.
-To install `vtop2` into `~/.cargo/bin` (which rustup puts on your `PATH`), run
-this in the repository:
+To upgrade later, run `brew upgrade vtop2`.
+
+### Linux (x86_64 and aarch64)
+
+Run one command. It downloads the latest release, checks its checksum and
+installs `vtop2` into `~/.local/bin`. It does not use `sudo`.
 
 ```sh
-cargo install --path .
+curl -LsSf https://raw.githubusercontent.com/voquanghoa/vtop2/main/install.sh | sh
+```
+
+It needs `curl`, `tar` and `xz`. On Ubuntu or Debian: `sudo apt install curl xz-utils`.
+If `~/.local/bin` is not in your `PATH`, the script prints the line to add.
+To read the script first, open [install.sh](install.sh). To install another
+version or into another directory, set `VTOP2_VERSION` or `VTOP2_INSTALL_DIR`:
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/voquanghoa/vtop2/main/install.sh \
+  | VTOP2_VERSION=0.1.0 VTOP2_INSTALL_DIR="$HOME/bin" sh
+```
+
+To upgrade, run the same command again. Homebrew on Linux also works:
+`brew install voquanghoa/tap/vtop2`.
+
+### Check the install
+
+```sh
+vtop2 --version
 vtop2
 ```
 
-Prebuilt binaries and package-manager installs are planned.
+Press `q` to quit.
+
+### Other ways
+
+Every release has archives for macOS and Linux, with checksums, on the
+[Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS
+binaries are not signed by Apple yet, so macOS can warn about a file you
+download with a browser. Homebrew does not trigger that warning.
+
+To build from source, see [docs/building.md](docs/building.md).
 
 ## Usage
 
@@ -170,18 +182,9 @@ The reasons are recorded in [`docs/adr/`](docs/adr).
 
 ## Development
 
-You need the Rust toolchain from [Building and running](#building-and-running).
-CI runs these three checks on Linux and macOS, so run them before you push:
-
-```sh
-cargo fmt --all --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-```
-
-`cargo test` does not need Node.js. Only regenerating the golden fixtures does;
-see [tools/reference](tools/reference/README.md). The roadmap is in
-[PLAN.md](PLAN.md), the vocabulary in [GLOSSARY.md](GLOSSARY.md).
+To build vtop2 from source and run its checks, see
+[docs/building.md](docs/building.md). The roadmap is in [PLAN.md](PLAN.md),
+the vocabulary in [GLOSSARY.md](GLOSSARY.md).
 
 ## Acknowledgements
 
