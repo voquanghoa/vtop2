@@ -1,7 +1,13 @@
 # Extra steps that dist runs before it builds each release archive
 # (github-build-setup in dist-workspace.toml).
-# They create THIRD-PARTY-LICENSES, which the archive includes.
+# They create THIRD-PARTY-LICENSES, which the archive includes, and make dist
+# sign the macOS binaries with the hardened runtime.
 - name: Install cargo-about
   run: cargo install cargo-about --version 0.9.3 --locked --features cli
 - name: Generate THIRD-PARTY-LICENSES
   run: cargo about generate about.hbs > THIRD-PARTY-LICENSES
+# dist passes CODESIGN_OPTIONS to `codesign --options`. Apple notarization
+# needs the hardened runtime, and dist does not turn it on by itself. The
+# variable is set here, not in release.yml, so `dist generate` keeps it.
+- name: Sign with the hardened runtime
+  run: echo "CODESIGN_OPTIONS=runtime" >> "$GITHUB_ENV"

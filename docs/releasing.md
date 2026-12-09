@@ -48,6 +48,13 @@ about a copy downloaded with a browser. Homebrew installs never needed it.
   certificate. It reads three repository secrets: `CODESIGN_CERTIFICATE` (the
   `.p12` file, base64), `CODESIGN_CERTIFICATE_PASSWORD` and `CODESIGN_IDENTITY`
   (the certificate name, `Developer ID Application: <name> (<TEAMID>)`).
+  dist signs without the hardened runtime unless `CODESIGN_OPTIONS=runtime` is
+  set, and notarization needs it. `.github/build-setup.yml` sets it. The
+  `.p12` file must hold the Developer ID Application certificate and its
+  private key. Export only that one identity from Keychain Access. Version
+  0.1.1 was signed with an `Apple Development` certificate by mistake. After
+  any change to these secrets, run `codesign -dvv` on a binary from the next
+  release and check the `Authority=Developer ID Application` line.
 - **Notarization:** dist does not do this. `.github/workflows/notarize.yml`
   runs after the Release workflow succeeds for a tag. It downloads the macOS
   archives from the GitHub Release, checks that each binary has a Developer ID

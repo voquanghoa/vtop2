@@ -134,6 +134,8 @@ jobs:
         run: "cargo install cargo-about --version 0.9.3 --locked --features cli"
       - name: "Generate THIRD-PARTY-LICENSES"
         run: "cargo about generate about.hbs > THIRD-PARTY-LICENSES"
+      - name: "Sign with the hardened runtime"
+        run: "echo \"CODESIGN_OPTIONS=runtime\" >> \"$GITHUB_ENV\""
       - name: Install dist
         run: ${{ matrix.install_dist.run }}
       # Get the dist-manifest
