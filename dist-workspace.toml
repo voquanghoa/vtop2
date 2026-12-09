@@ -1,0 +1,33 @@
+[workspace]
+members = ["cargo:."]
+
+# Config for 'dist'
+[dist]
+# The preferred dist version to use in CI (Cargo.toml SemVer syntax)
+cargo-dist-version = "0.34.0"
+# CI backends to support
+ci = "github"
+# Release assets go to GitHub Releases
+hosting = "github"
+# Linux and macOS only (docs/adr/0003-linux-and-macos-only.md).
+# The Linux builds use musl, so one binary runs on any distribution.
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-unknown-linux-musl",
+  "x86_64-unknown-linux-musl",
+]
+# The Homebrew formula is pushed to voquanghoa/homebrew-tap by the
+# release workflow, with the HOMEBREW_TAP_TOKEN secret.
+installers = ["homebrew"]
+tap = "voquanghoa/homebrew-tap"
+publish-jobs = ["homebrew"]
+# Every archive carries NOTICE and THIRD-PARTY-LICENSES next to LICENSE.
+# The setup file below generates THIRD-PARTY-LICENSES (docs/releasing.md).
+include = ["NOTICE", "THIRD-PARTY-LICENSES"]
+github-build-setup = "../build-setup.yml"
+# Pull requests only run the plan step, on a GitHub-hosted runner.
+pr-run-mode = "plan"
+
+[dist.github-custom-runners]
+aarch64-unknown-linux-musl = "ubuntu-24.04-arm"

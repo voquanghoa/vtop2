@@ -77,3 +77,13 @@ _Avoid_: filter, find
 **Pause**:
 Freezing the Process List's rows while the charts keep updating.
 _Avoid_: freeze, hold
+
+### Distribution
+
+**Release**:
+A published version of vtop2, identified by a version tag such as `v1.0.0`, with a prebuilt archive for each supported platform.
+_Avoid_: build, package
+
+**Tap**:
+The separate repository from which Homebrew installs vtop2, so users run `brew install voquanghoa/tap/vtop2`.
+_Avoid_: formula repo, brew repo

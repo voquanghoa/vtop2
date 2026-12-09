@@ -1,22 +1,55 @@
 # Releasing vtop2
 
-Nothing has been released yet. This file records what must be true before
-the first release (planned as **1.0.0**) and the licensing review behind it.
-The release channels themselves are tracked in issue #1.
+Nothing has been released yet. This file describes how a release works, what
+must be true before **1.0.0**, and the licensing review behind it. The
+decisions are in [ADR 0010](adr/0010-release-with-dist-and-own-homebrew-tap.md).
 
-## Before the first release
+## How a release works
+
+A release starts when you push a tag `vX.Y.Z` that matches `version` in
+`Cargo.toml`. The tag starts `.github/workflows/release.yml`. [dist](https://github.com/axodotdev/cargo-dist)
+generates this file from `dist-workspace.toml`. Do not edit it by hand: change
+the configuration, then run `dist generate`. The workflow runs on
+GitHub-hosted runners and does these steps:
+
+1. It builds `vtop2` for macOS (Apple Silicon and Intel) and Linux (ARM64 and
+   x86_64, with musl, so one binary runs on any distribution).
+2. It generates `THIRD-PARTY-LICENSES` with [cargo-about](https://github.com/EmbarkStudios/cargo-about).
+   `about.toml` lists the accepted licences. A dependency with another licence
+   fails the build until you review it.
+3. It makes one archive per target, with `LICENSE`, `NOTICE` and
+   `THIRD-PARTY-LICENSES`, and publishes them on GitHub Releases.
+4. It pushes the Homebrew formula to `voquanghoa/homebrew-tap`, with the
+   `HOMEBREW_TAP_TOKEN` secret.
+
+Users then run `brew install voquanghoa/tap/vtop2`.
+
+To make a release: set `version` in `Cargo.toml`, merge that change to `main`,
+then push the tag (`git tag v0.1.0 && git push origin v0.1.0`). A pull request
+only runs the plan step of the workflow, so a broken configuration shows
+before the merge.
+
+## Not done yet
+
+- [ ] macOS signing and notarization (next step).
+- [ ] Publishing to crates.io, after 1.0.0 (the name `vtop2` was free on
+      2026-12-09). A crates.io version can be yanked but never deleted or
+      replaced.
+
+## Before 1.0.0
 
 - [ ] The manual side-by-side checklist in [PLAN.md](../PLAN.md) is done.
-- [ ] The repository is public: a private repository's GitHub Releases
+- [x] The repository is public: a private repository's GitHub Releases
       cannot be downloaded by others, and Homebrew cannot fetch them.
+- [ ] A test release `0.1.0` has run the whole pipeline, and
+      `brew install voquanghoa/tap/vtop2` works on macOS and Linux.
 - [ ] `version` in Cargo.toml is `1.0.0`.
 - [ ] `cargo package` succeeds and its file list contains `LICENSE` and
-      `NOTICE` (checked: it does; `tools/` and `.github/` are excluded).
+      `NOTICE` (checked: it does; `tools/`, `.github/` and the release
+      configuration are excluded).
 - [ ] Every binary archive contains `LICENSE`, `NOTICE` and
-      `THIRD-PARTY-LICENSES`, generated for the shipped targets, for example
-      with [cargo-about](https://github.com/EmbarkStudios/cargo-about).
-- [ ] The channels chosen in issue #1 are set up. A crates.io version can be
-      yanked but never deleted or replaced.
+      `THIRD-PARTY-LICENSES` (`dist plan` lists them; check an archive from
+      the test release).
 
 ## Licensing review (December 2026)
 
