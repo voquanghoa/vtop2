@@ -186,5 +186,5 @@ Each phase ends with green `cargo fmt --check`, `cargo clippy -D warnings` and
 
 ## Deferred (GitHub issues)
 
-Release channels, self-upgrade, custom theme files, Process List search,
+Release channels, self-upgrade, custom theme files,
 Windows support, and extra sensors (network, disk).

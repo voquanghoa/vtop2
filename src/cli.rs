@@ -3,7 +3,7 @@
 use clap::Parser;
 
 /// `--theme` help, listing the bundled themes as vtop did.
-const THEME_HELP: &str = "Colour theme, overriding the one saved with `t` (default: parallax) \
+const THEME_HELP: &str = "Colour theme, overriding the one saved with `\\` (default: parallax) \
      [acid|becca|brew|certs|dark|gooey|gruvbox|monokai|nord|parallax|seti|wizard]";
 
 /// A graphical activity monitor for the command line, inspired by vtop.

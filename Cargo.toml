@@ -2,6 +2,7 @@
 name = "vtop2"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.95"
 description = "A graphical activity monitor for the command line, inspired by vtop"
 license = "MIT"
 repository = "https://github.com/voquanghoa/vtop2"

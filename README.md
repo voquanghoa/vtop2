@@ -24,12 +24,40 @@ Supported platforms: **Linux** and **macOS**.
 
 ## Building and running
 
-vtop2 needs a recent stable Rust toolchain ([rustup.rs](https://rustup.rs)).
+vtop2 has no prebuilt binaries yet, so you build it from source.
+
+### 1. Install the prerequisites
+
+- **Rust toolchain** (provides `cargo`). Install it with
+  [rustup](https://rustup.rs), then restart your shell so `cargo` is on your `PATH`:
+
+  ```sh
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+  cargo --version   # check that it works
+  ```
+
+  vtop2 needs Rust 1.95 or newer (`rust-version` in `Cargo.toml`). The
+  dependency `sysinfo` sets this minimum. If you already have rustup, run
+  `rustup update stable`.
+- **A C linker and compiler.** macOS: run `xcode-select --install`.
+  Debian/Ubuntu: `sudo apt install build-essential`. Fedora: `sudo dnf install gcc`.
+- **git**, to clone the repository.
+
+### 2. Build and run
 
 ```sh
 git clone https://github.com/voquanghoa/vtop2.git
 cd vtop2
 cargo run --release
+```
+
+The first build downloads and compiles the dependencies, so it takes a while.
+To install `vtop2` into `~/.cargo/bin` (which rustup puts on your `PATH`), run
+this in the repository:
+
+```sh
+cargo install --path .
+vtop2
 ```
 
 Prebuilt binaries and package-manager installs are planned.
@@ -42,7 +70,7 @@ vtop2 [OPTIONS]
   -t, --theme <name>                 Colour theme, overriding the saved one (default: parallax)
       --no-mouse                     Disable mouse interactivity
       --quit-after <seconds>         Quit after the given number of seconds (0 = never)
-      --update-interval <ms>         Milliseconds between screen updates (default: 300)
+      --update-interval <milliseconds> Milliseconds between screen updates (default: 300)
   -V, --version                      Print version
   -h, --help                         Print help
 ```
@@ -137,6 +165,21 @@ vtop2 matches vtop's screen, with these deliberate changes:
   dark terminals.
 
 The reasons are recorded in [`docs/adr/`](docs/adr).
+
+## Development
+
+You need the Rust toolchain from [Building and running](#building-and-running).
+CI runs these three checks on Linux and macOS, so run them before you push:
+
+```sh
+cargo fmt --all --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+`cargo test` does not need Node.js. Only regenerating the golden fixtures does;
+see [tools/reference](tools/reference/README.md). The roadmap is in
+[PLAN.md](PLAN.md), the vocabulary in [GLOSSARY.md](GLOSSARY.md).
 
 ## Acknowledgements
 
