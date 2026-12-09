@@ -74,12 +74,20 @@ about a copy downloaded with a browser. Homebrew installs never needed it.
   and run the failed workflow again; it needs no new release.
 - The certificate expires after five years. Make a new one and replace the
   three `CODESIGN_` secrets before that date.
+- To check a release by hand, download the macOS archive, unpack it, run
+  `codesign -dvv vtop2` (look for `Authority=Developer ID Application`,
+  `flags=0x10000(runtime)` and `Timestamp=`), then mark the file as
+  downloaded with a browser and run it:
+  `xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" vtop2`
+  and `./vtop2 --version`. A notarized binary prints its version. A binary that
+  is not notarized is killed (exit code 137). Version 0.1.3 passed this check;
+  0.1.1 did not. An `HTTP status code: 401` in the notarize workflow means the
+  `APPLE_*` secrets do not match: check them with
+  `xcrun notarytool history --apple-id <id> --team-id <TEAMID>`, set them
+  again, and run the failed workflow again.
 
 ## Not done yet
 
-- [ ] Confirm signing and notarization on a real release (first with
-      `v0.1.1`), then remove the note about unsigned macOS binaries from the
-      README.
 - [ ] Publishing to crates.io, after 1.0.0 (the name `vtop2` was free on
       2026-12-09). A crates.io version can be yanked but never deleted or
       replaced.

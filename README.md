@@ -69,8 +69,10 @@ Press `q` to quit.
 
 Every release has archives for macOS and Linux, with checksums, on the
 [Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS
-binaries are not signed by Apple yet, so macOS can warn about a file you
-download with a browser. Homebrew does not trigger that warning.
+binaries of version 0.1.3 and later are signed with a Developer ID certificate
+and notarized by Apple, so a copy you download with a browser opens without a
+warning. Older versions are not notarized: macOS blocks them when you download
+them with a browser. Homebrew installs never trigger that block.
 
 To build from source, see [docs/building.md](docs/building.md).
 
