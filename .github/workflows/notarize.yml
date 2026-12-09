@@ -21,9 +21,13 @@ permissions:
 
 jobs:
   notarize:
-    # Only for a tag push that released successfully (not for pull requests).
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
-    runs-on: macos-15
+    # Only for a tag push in this repository that released successfully. A
+    # pull request, or a fork, never starts this job, because the job reads
+    # the Apple secrets and runs on the project's own Mac.
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    # The project's own Mac, the same runner as ci.yml. Any macOS version with
+    # Xcode 13 or newer (for `notarytool`) works, so there is no pinned image.
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 60
     steps:
       - name: Download the macOS archives
@@ -33,6 +37,11 @@ jobs:
           TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
+          # A self-hosted runner has a short PATH, and it keeps files between
+          # runs. Homebrew has gh and jq; start with an empty download folder.
+          echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          export PATH="/opt/homebrew/bin:$PATH"
+          rm -rf dl
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
             --pattern 'vtop2-*-apple-darwin.tar.xz' --dir dl
           ls -l dl
@@ -83,3 +92,7 @@ jobs:
             echo "$name: notarized (submission $id)"
             echo "::endgroup::"
           done
+
+      - name: Remove the downloaded files
+        if: ${{ always() }}
+        run: rm -rf dl

@@ -56,7 +56,11 @@ about a copy downloaded with a browser. Homebrew installs never needed it.
   any change to these secrets, run `codesign -dvv` on a binary from the next
   release and check the `Authority=Developer ID Application` line.
 - **Notarization:** dist does not do this. `.github/workflows/notarize.yml`
-  runs after the Release workflow succeeds for a tag. It downloads the macOS
+  runs after the Release workflow succeeds for a tag, on the project's own
+  Mac (runner labels `self-hosted`, `macOS`, `ARM64`, as in `ci.yml`). The
+  Mac must be online, or the job waits. It needs `gh`, `jq` and Xcode's
+  `notarytool`. The job runs only for tag pushes in this repository, never
+  for a pull request or a fork, because it reads the Apple secrets there. It downloads the macOS
   archives from the GitHub Release, checks that each binary has a Developer ID
   signature, the hardened runtime and a secure timestamp, and sends it to
   Apple with `notarytool`. It needs the secrets `APPLE_ID`, `APPLE_TEAM_ID`
