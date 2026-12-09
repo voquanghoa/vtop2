@@ -119,6 +119,8 @@ sorting and pause work as usual; `q` is typed into the search.
 `acid`, `becca`, `brew`, `certs`, `dark`, `gooey`, `gruvbox`, `monokai`,
 `nord`, `parallax` (default), `seti`, `wizard`.
 
+See [docs/themes.md](docs/themes.md) for a screenshot of each theme.
+
 ```sh
 vtop2 --theme nord
 ```
