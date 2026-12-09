@@ -290,8 +290,11 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PLAN: ${{ needs.plan.outputs.val }}
-      GITHUB_USER: "axo bot"
-      GITHUB_EMAIL: "admin+bot@axo.dev"
+      # Edited by hand: the tap's commits carry the maintainer, not dist's bot.
+      # dist-workspace.toml sets allow-dirty = ["ci"]; keep this edit after
+      # every `dist generate`.
+      GITHUB_USER: "Vo Quang Hoa"
+      GITHUB_EMAIL: "voquanghoa@gmail.com"
     if: ${{ !fromJson(needs.plan.outputs.val).announcement_is_prerelease || fromJson(needs.plan.outputs.val).publish_prereleases }}
     steps:
       - uses: actions/checkout@v6

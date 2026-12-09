@@ -14,5 +14,6 @@ The Tap is a separate repository, so the workflow needs the `HOMEBREW_TAP_TOKEN`
 
 ## Consequences
 
+- One edit in `release.yml` is made by hand: dist commits to the Tap as its own bot, and we want the commit history to show only the maintainer. `allow-dirty = ["ci"]` lets `dist generate --check` pass. The cost is that every `dist generate` (for example after a dist upgrade) overwrites the edit, so it must be set again.
 - macOS signing and notarization is not part of this decision. It is the next step. Homebrew downloads without the quarantine flag, so unsigned binaries run through the Tap.
 - We do not publish to crates.io yet: a published version can be yanked but never deleted or replaced.
