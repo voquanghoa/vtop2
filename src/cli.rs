@@ -6,7 +6,7 @@ use clap::Parser;
 const THEME_HELP: &str = "Colour theme, overriding the one saved with `\\` (default: parallax) \
      [acid|becca|brew|certs|dark|gooey|gruvbox|monokai|nord|parallax|seti|wizard]";
 
-/// A graphical activity monitor for the command line, inspired by vtop.
+/// Graphical activity monitor for the terminal, inspired by vtop.
 #[derive(Debug, Parser)]
 #[command(name = "vtop2", version, about)]
 pub struct Cli {
