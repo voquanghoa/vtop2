@@ -670,7 +670,9 @@ fn render_picker(screen: &mut Screen, theme: &Theme, view: PickerView, cols: u16
         ..Element::default()
     };
     popup.render(screen);
-    let visible = (height - 2).max(0) as usize;
+    // The rows scrolling and clicks use, so a clipped list leaves the blank
+    // line above the buttons empty.
+    let visible = picker::visible_rows(cols, rows).max(0) as usize;
     let names = themes::names();
     let shown = names.iter().enumerate().skip(view.scroll).take(visible);
     for (row, (index, name)) in shown.enumerate() {
