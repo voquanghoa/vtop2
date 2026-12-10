@@ -102,6 +102,10 @@ _Avoid_: self-update, upgrade
 A published version of vtop2, identified by a version tag such as `v1.0.0`, with a prebuilt archive for each supported platform.
 _Avoid_: build, package
 
+**Changelog**:
+The list at the top of a Release's notes of the pull requests merged since the previous Release, grouped by what kind of change each one is.
+_Avoid_: release log, what's new
+
 **Tap**:
 The separate repository from which Homebrew installs vtop2, so users run `brew install voquanghoa/tap/vtop2`.
 _Avoid_: formula repo, brew repo

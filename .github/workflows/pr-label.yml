@@ -1,0 +1,32 @@
+# Every pull request needs a label that says what kind of change it is, so the
+# Changelog misses nothing (docs/releasing.md#changelog). The `PR label` check
+# is required on main by a repository ruleset.
+#
+# It runs on a GitHub-hosted runner, checks out nothing and reads no secrets,
+# so a pull request from a fork is safe here (unlike ci.yml's self-hosted Mac).
+name: PR label
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  label:
+    name: PR label
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check for a change label
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          allowed='["feature","enhancement","bug","dependencies","documentation","internal"]'
+          if jq -e --argjson allowed "$allowed" 'any(.[]; IN($allowed[]))' <<<"$LABELS" >/dev/null; then
+            echo "Labels: $(jq -r 'join(", ")' <<<"$LABELS")"
+          else
+            echo "::error::Add one of these labels: feature, enhancement, bug, dependencies (listed in the Changelog), documentation or internal (not listed)."
+            exit 1
+          fi
