@@ -6,6 +6,8 @@
 
 A graphical activity monitor for the command line, written in Rust.
 
+![vtop2 showing CPU and memory charts and the process list, then switching colour themes](docs/demo.gif)
+
 > **vtop2 is inspired by [vtop](https://github.com/MrRio/vtop) by James Hall.**
 > vtop was a much-loved Node.js tool, but it has not been maintained since 2018.
 > vtop2 is a ground-up rewrite in Rust that keeps vtop's look and behaviour and
