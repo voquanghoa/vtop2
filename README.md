@@ -1,5 +1,7 @@
 # vtop2
 
+[![Security](https://github.com/voquanghoa/vtop2/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/voquanghoa/vtop2/actions/workflows/security.yml)
+
 A graphical activity monitor for the command line, written in Rust.
 
 > **vtop2 is inspired by [vtop](https://github.com/MrRio/vtop) by James Hall.**
