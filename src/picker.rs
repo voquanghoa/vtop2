@@ -150,8 +150,8 @@ mod tests {
 
     #[test]
     fn popup_is_centred_and_shrinks_with_the_terminal() {
-        assert_eq!(area(80, 24), (24, 4, 32, 16));
-        assert_eq!(visible_rows(80, 24), 12);
+        assert_eq!(area(80, 24), (24, 1, 32, 22));
+        assert_eq!(visible_rows(80, 24), 18);
         assert_eq!(area(80, 10), (24, 1, 32, 8));
         assert_eq!(visible_rows(80, 10), 4);
         assert_eq!(area(10, 3), (0, 0, 10, 5));
@@ -160,18 +160,18 @@ mod tests {
     #[test]
     fn buttons_are_centred_on_the_second_last_row() {
         // Inner width 30, buttons 13 + 3 + 12 = 28 wide.
-        assert_eq!(buttons(80, 24), Some((18, 26..39, 42..54)));
+        assert_eq!(buttons(80, 24), Some((21, 26..39, 42..54)));
         assert_eq!(buttons(20, 24), None);
     }
 
     #[test]
     fn clicks_hit_rows_and_buttons() {
-        assert_eq!(click(80, 24, 30, 5), Click::Row(0));
-        assert_eq!(click(80, 24, 30, 16), Click::Row(11));
-        assert_eq!(click(80, 24, 30, 17), Click::None); // the blank line
-        assert_eq!(click(80, 24, 26, 18), Click::Apply);
-        assert_eq!(click(80, 24, 53, 18), Click::Cancel);
-        assert_eq!(click(80, 24, 40, 18), Click::None); // between the buttons
-        assert_eq!(click(80, 24, 24, 5), Click::None); // the border
+        assert_eq!(click(80, 24, 30, 2), Click::Row(0));
+        assert_eq!(click(80, 24, 30, 19), Click::Row(17));
+        assert_eq!(click(80, 24, 30, 20), Click::None); // the blank line
+        assert_eq!(click(80, 24, 26, 21), Click::Apply);
+        assert_eq!(click(80, 24, 53, 21), Click::Cancel);
+        assert_eq!(click(80, 24, 40, 21), Click::None); // between the buttons
+        assert_eq!(click(80, 24, 24, 2), Click::None); // the border
     }
 }

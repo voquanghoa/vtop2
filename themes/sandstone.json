@@ -1,0 +1,35 @@
+{
+	"name": "Sandstone",
+	"author": "vtop2",
+	"description": "Warm beige and clay, like a desert at dusk.",
+	"title": {
+		"fg": "#dab28a"
+	},
+	"chart": {
+		"fg": "#d7b48f",
+		"border": {
+			"type": "line",
+			"fg": "#8a6262"
+		}
+	},
+	"table": {
+		"fg": "#e4cfb4",
+		"items": {
+			"selected": {
+				"bg": "#b18a62",
+				"fg": "#1f1f1f"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#8a6262"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

@@ -1,0 +1,35 @@
+{
+	"name": "Velvet",
+	"author": "vtop2",
+	"description": "Wine, plum and orchid.",
+	"title": {
+		"fg": "#e0608c"
+	},
+	"chart": {
+		"fg": "#b45fbe",
+		"border": {
+			"type": "line",
+			"fg": "#620262"
+		}
+	},
+	"table": {
+		"fg": "#f0b4d8",
+		"items": {
+			"selected": {
+				"bg": "#86004f",
+				"fg": "#ffd9f3"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#620262"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

@@ -1,0 +1,35 @@
+{
+	"name": "Prism",
+	"author": "vtop2",
+	"description": "Every part a different colour of the spectrum.",
+	"title": {
+		"fg": "#ff4f4f"
+	},
+	"chart": {
+		"fg": "#4fe04f",
+		"border": {
+			"type": "line",
+			"fg": "#5f8cff"
+		}
+	},
+	"table": {
+		"fg": "#ffe14f",
+		"items": {
+			"selected": {
+				"bg": "#1ad7d7",
+				"fg": "#0a0a0a"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#d45fff"
+		}
+	},
+	"footer": {
+		"fg": "#ff9a2e"
+	}
+}

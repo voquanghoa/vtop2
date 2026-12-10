@@ -1,0 +1,35 @@
+{
+	"name": "Deep Sea",
+	"author": "vtop2",
+	"description": "Bioluminescent cyan in the abyss.",
+	"title": {
+		"fg": "#0ab0d8"
+	},
+	"chart": {
+		"fg": "#5fd8ff",
+		"border": {
+			"type": "line",
+			"fg": "#0a6088"
+		}
+	},
+	"table": {
+		"fg": "#b0d8ff",
+		"items": {
+			"selected": {
+				"bg": "#0a88b0",
+				"fg": "#fcfcfc"
+			},
+			"item": {
+				"fg": "#b0d8ff",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#0a6088"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

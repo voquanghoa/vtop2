@@ -1,0 +1,35 @@
+{
+	"name": "Tropical",
+	"author": "vtop2",
+	"description": "Mango, lagoon and hibiscus.",
+	"title": {
+		"fg": "#ffad0a"
+	},
+	"chart": {
+		"fg": "#0ad7b0",
+		"border": {
+			"type": "line",
+			"fg": "#ff6088"
+		}
+	},
+	"table": {
+		"fg": "#ffd75a",
+		"items": {
+			"selected": {
+				"bg": "#0aafb0",
+				"fg": "#0a0a0a"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#ff6088"
+		}
+	},
+	"footer": {
+		"fg": "#ffad0a"
+	}
+}

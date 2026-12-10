@@ -1,0 +1,35 @@
+{
+	"name": "Mono",
+	"author": "vtop2",
+	"description": "No colour at all: the terminal's own foreground and a neutral grey selection. Works on any background.",
+	"title": {
+		"fg": "fg"
+	},
+	"chart": {
+		"fg": "fg",
+		"border": {
+			"type": "line",
+			"fg": "#838383"
+		}
+	},
+	"table": {
+		"fg": "fg",
+		"items": {
+			"selected": {
+				"bg": "#7a7a7a",
+				"fg": "fg"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#838383"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

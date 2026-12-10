@@ -23,7 +23,7 @@ A graphical activity monitor for the command line, written in Rust.
   type-to-find and pause
 - Kill every process in a group with two keystrokes (`⌫⌫`)
 - Load average and a clock in the header
-- Twelve colour themes, all ported from vtop
+- 29 colour themes: twelve ported from vtop and 17 of vtop2's own
 - Mouse support (click and scroll in the process list)
 
 Supported platforms: **Linux** and **macOS**.
@@ -158,8 +158,12 @@ sorting and pause work as usual; `q` is typed into the search.
 
 ## Themes
 
-`acid`, `becca`, `brew`, `certs`, `dark`, `gooey`, `gruvbox`, `monokai`,
-`nord`, `parallax` (default), `seti`, `wizard`.
+From vtop: `acid`, `becca`, `brew`, `certs`, `dark`, `gooey`, `gruvbox`,
+`monokai`, `nord`, `parallax` (default), `seti`, `wizard`.
+
+vtop2's own: `amber`, `blueprint`, `candy`, `champagne`, `citrus`,
+`deep-sea`, `emerald`, `matrix`, `mono`, `prism`, `rose-gold`, `sage`,
+`sandstone`, `slate`, `synthwave`, `tropical`, `velvet`.
 
 See [docs/themes.md](docs/themes.md) for a screenshot of each theme.
 
@@ -219,8 +223,8 @@ the vocabulary in [GLOSSARY.md](GLOSSARY.md).
 ## Acknowledgements
 
 vtop2 would not exist without [vtop](https://github.com/MrRio/vtop) by
-James Hall and its contributors. vtop2's layout, chart algorithm and themes are
-ported from vtop under the MIT License. See [NOTICE](NOTICE) for the original
+James Hall and its contributors. vtop2's layout, chart algorithm and twelve
+of its themes are ported from vtop under the MIT License. See [NOTICE](NOTICE) for the original
 copyright notice and the theme authors.
 
 ## License

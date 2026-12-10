@@ -1,0 +1,35 @@
+{
+	"name": "Sage",
+	"author": "vtop2",
+	"description": "Muted greens, easy on the eyes for long sessions.",
+	"title": {
+		"fg": "#8db27a"
+	},
+	"chart": {
+		"fg": "#8aaf6a",
+		"border": {
+			"type": "line",
+			"fg": "#628a62"
+		}
+	},
+	"table": {
+		"fg": "#c3d7b4",
+		"items": {
+			"selected": {
+				"bg": "#628a62",
+				"fg": "#f0f4ec"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#628a62"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

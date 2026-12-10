@@ -723,9 +723,9 @@ mod tests {
         let mut dashboard = Dashboard::new("parallax", true, (80, 24));
         press(&mut dashboard, KeyCode::Char('\\'));
         assert!(dashboard.picker.is_some());
-        press(&mut dashboard, KeyCode::Down); // seti
-        assert_eq!(dashboard.theme, Theme::by_name("seti").unwrap());
-        press(&mut dashboard, KeyCode::Down); // wizard
+        press(&mut dashboard, KeyCode::Down); // prism
+        assert_eq!(dashboard.theme, Theme::by_name("prism").unwrap());
+        press(&mut dashboard, KeyCode::End); // wizard
         press(&mut dashboard, KeyCode::Down); // stays on the last theme
         assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
         assert_eq!(
@@ -736,7 +736,7 @@ mod tests {
         assert_eq!(dashboard.theme, Theme::by_name("wizard").unwrap());
         // Reopening starts on the theme now in use.
         press(&mut dashboard, KeyCode::Char('\\'));
-        assert_eq!(dashboard.picker.as_ref().unwrap().selected(), 11);
+        assert_eq!(dashboard.picker.as_ref().unwrap().selected(), 28);
     }
 
     fn with_notice(can_update: bool) -> Dashboard {
@@ -847,19 +847,20 @@ mod tests {
         let text = screen_text(&dashboard, 80, 24);
         let cells =
             |y: usize, x: usize, n: usize| text[y].chars().skip(x).take(n).collect::<String>();
-        assert_eq!(cells(4, 24, 32), format!("┌─ Theme {}┐", "─".repeat(22)));
-        assert_eq!(cells(5, 25, 30), format!(" acid{}", " ".repeat(25)));
-        assert_eq!(cells(16, 25, 30), format!(" wizard{}", " ".repeat(23)));
-        assert_eq!(cells(17, 25, 30), " ".repeat(30));
-        assert_eq!(cells(18, 24, 32), "│  Enter  Apply    Esc  Cancel │");
-        assert_eq!(cells(19, 24, 32), format!("└{}┘", "─".repeat(30)));
+        assert_eq!(cells(1, 24, 32), format!("┌─ Theme {}┐", "─".repeat(22)));
+        assert_eq!(cells(2, 25, 30), format!(" acid{}", " ".repeat(25)));
+        // 18 of the themes fit; the rest scroll into view.
+        assert_eq!(cells(19, 25, 30), format!(" nord{}", " ".repeat(25)));
+        assert_eq!(cells(20, 25, 30), " ".repeat(30));
+        assert_eq!(cells(21, 24, 32), "│  Enter  Apply    Esc  Cancel │");
+        assert_eq!(cells(22, 24, 32), format!("└{}┘", "─".repeat(30)));
         let screen = render(&dashboard.model("host", [0.0; 3], (0, 0, 0)), 80, 24);
         let theme = Theme::by_name("gruvbox").unwrap();
-        // gruvbox (the 7th theme) is highlighted in gruvbox's colours.
-        assert_eq!(screen.get(26, 11).unwrap().0.bg, theme.selected_bg);
-        assert_eq!(screen.get(26, 10).unwrap().0.bg, theme.item_bg);
+        // gruvbox (the 14th theme) is highlighted in gruvbox's colours.
+        assert_eq!(screen.get(26, 15).unwrap().0.bg, theme.selected_bg);
+        assert_eq!(screen.get(26, 14).unwrap().0.bg, theme.item_bg);
         // The key chips are black on white, like the Footer's.
-        let chip = screen.get(27, 18).unwrap();
+        let chip = screen.get(27, 21).unwrap();
         assert_eq!(
             (chip.1, chip.0.fg, chip.0.bg),
             ('E', TermColour::Indexed(0), TermColour::Indexed(7))
@@ -871,11 +872,11 @@ mod tests {
         let mut dashboard = Dashboard::new("wizard", true, (40, 8));
         press(&mut dashboard, KeyCode::Char('\\'));
         let picker = dashboard.picker.as_ref().unwrap();
-        assert_eq!((picker.selected(), picker.scroll()), (11, 10)); // 2 rows visible
+        assert_eq!((picker.selected(), picker.scroll()), (28, 27)); // 2 rows visible
         dashboard.handle_event(Event::Resize(80, 24));
         press(&mut dashboard, KeyCode::Up);
         let text = screen_text(&dashboard, 80, 24);
-        assert!(text[15].contains(" seti "), "{}", text[15]);
+        assert!(text[18].contains(" velvet "), "{}", text[18]);
     }
 
     #[test]
@@ -890,15 +891,17 @@ mod tests {
         };
         let mut dashboard = Dashboard::new("parallax", true, (80, 24));
         press(&mut dashboard, KeyCode::Char('\\'));
-        click(&mut dashboard, 30, 6); // becca
+        // parallax is the 19th theme, so the list starts one row down: amber
+        // is on the first row.
+        click(&mut dashboard, 30, 3); // becca
         assert_eq!(dashboard.theme, Theme::by_name("becca").unwrap());
-        assert_eq!(click(&mut dashboard, 50, 18), vec![]); // Cancel saves nothing
+        assert_eq!(click(&mut dashboard, 50, 21), vec![]); // Cancel saves nothing
         assert!(dashboard.picker.is_none());
         assert_eq!(dashboard.theme, Theme::by_name("parallax").unwrap());
         press(&mut dashboard, KeyCode::Char('\\'));
-        click(&mut dashboard, 30, 13); // nord
+        click(&mut dashboard, 30, 18); // nord
         assert_eq!(
-            click(&mut dashboard, 28, 18),
+            click(&mut dashboard, 28, 21),
             vec![Effect::SaveTheme("nord".into())]
         );
         assert!(dashboard.picker.is_none());
@@ -906,7 +909,7 @@ mod tests {
         // With --no-mouse, clicks do nothing.
         let mut dashboard = Dashboard::new("parallax", false, (80, 24));
         press(&mut dashboard, KeyCode::Char('\\'));
-        click(&mut dashboard, 30, 6);
+        click(&mut dashboard, 30, 4);
         assert_eq!(dashboard.theme, Theme::by_name("parallax").unwrap());
     }
 

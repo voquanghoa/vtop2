@@ -1,11 +1,11 @@
 # Themes
 
-vtop2 has twelve built-in themes, all ported from vtop. Choose one with
-`vtop2 --theme <name>`, or press `\` while vtop2 runs to open the Theme Picker.
+vtop2 has 29 built-in themes: twelve ported from vtop, and 17 of its own.
+Choose one with `vtop2 --theme <name>`, or press `\` while vtop2 runs to open the Theme Picker.
 Applying a theme in the picker saves it for the next start. `parallax` is the
 default. See the [README](../README.md#themes) for details.
 
-The screenshots show each theme at 120 × 34 characters. They were taken on
+The screenshots show each of vtop's themes at 120 × 34 characters. They were taken on
 macOS with `--update-interval 100`, after 8 seconds of running. The hostname in
 the header is replaced with `localhost`.
 
@@ -71,3 +71,30 @@ the header is replaced with `localhost`.
 ## wizard
 
 ![The wizard theme](themes/wizard.png)
+
+## vtop2's own themes
+
+These were added in vtop2. Screenshots will follow; until then, try one with
+`vtop2 --theme <name>` or preview them all with `\`. Their colours avoid exact
+xterm-256 values, which blessed would turn into one of the 8 basic colours
+([ADR 0004](adr/0004-emulate-blessed-256-colour-rounding.md)).
+
+| Theme | Style | |
+| ----- | ----- | - |
+| `amber` | Retro / playful | A 1980s amber CRT terminal. |
+| `blueprint` | Retro / playful | Engineering drawing: white ink on blueprint blue. |
+| `candy` | Colourful | Pastel sweets: bubblegum, sky and lemon. |
+| `champagne` | Fancy | Black-tie gold: gold dots and a gold selection bar. |
+| `citrus` | Colourful | Lemon, lime and orange. Loud on purpose. |
+| `deep-sea` | Retro / playful | Bioluminescent cyan in the abyss. |
+| `emerald` | Fancy | Jewel green framed in gold. |
+| `matrix` | Retro / playful | Green phosphor rain on a black list. |
+| `mono` | Understated | No colour at all: the terminal's own foreground and a neutral grey selection. Works on any background. |
+| `prism` | Colourful | Every part a different colour of the spectrum. |
+| `rose-gold` | Fancy | Blush pink and copper. |
+| `sage` | Understated | Muted greens, easy on the eyes for long sessions. |
+| `sandstone` | Understated | Warm beige and clay, like a desert at dusk. |
+| `slate` | Understated | Cool blue-grey, calm and corporate. |
+| `synthwave` | Colourful | Neon pink and cyan on a retro grid. |
+| `tropical` | Colourful | Mango, lagoon and hibiscus. |
+| `velvet` | Fancy | Wine, plum and orchid. |

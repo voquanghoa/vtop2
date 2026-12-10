@@ -1,0 +1,35 @@
+{
+	"name": "Amber",
+	"author": "vtop2",
+	"description": "A 1980s amber CRT terminal.",
+	"title": {
+		"fg": "#ffb00a"
+	},
+	"chart": {
+		"fg": "#ffb00a",
+		"border": {
+			"type": "line",
+			"fg": "#8a6000"
+		}
+	},
+	"table": {
+		"fg": "#ffcf5c",
+		"items": {
+			"selected": {
+				"bg": "#ffb00a",
+				"fg": "#0a0a0a"
+			},
+			"item": {
+				"fg": "#ffb00a",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#8a6000"
+		}
+	},
+	"footer": {
+		"fg": "#c58a0a"
+	}
+}

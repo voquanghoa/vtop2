@@ -1,0 +1,35 @@
+{
+	"name": "Candy",
+	"author": "vtop2",
+	"description": "Pastel sweets: bubblegum, sky and lemon.",
+	"title": {
+		"fg": "#ff8ad6"
+	},
+	"chart": {
+		"fg": "#8ad6ff",
+		"border": {
+			"type": "line",
+			"fg": "#d4aeff"
+		}
+	},
+	"table": {
+		"fg": "#ffff8f",
+		"items": {
+			"selected": {
+				"bg": "#ffb0d6",
+				"fg": "#1f1f1f"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#a8e6b4"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}
