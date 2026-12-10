@@ -26,8 +26,10 @@ jobs:
           # The project's own Mac. A bare `macos-latest` always goes to
           # GitHub-hosted runners, even when a self-hosted runner has that
           # label, so select the self-hosted runner by its own labels.
+          # A Dependabot branch holds third-party code that nobody has read yet,
+          # so it builds on a GitHub-hosted Mac instead.
           - name: macos
-            runner: [self-hosted, macOS, ARM64]
+            runner: ${{ startsWith(github.ref, 'refs/heads/dependabot/') && fromJSON('["macos-latest"]') || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
