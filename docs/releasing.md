@@ -36,7 +36,41 @@ example a README). On an empty tap, `publish-homebrew-formula` fails because
 To make a release: set `version` in `Cargo.toml`, merge that change to `main`,
 then push the tag (`git tag v0.1.0 && git push origin v0.1.0`). A pull request
 only runs the plan step of the workflow, so a broken configuration shows
-before the merge.
+before the merge. Label the version bump's pull request `internal`.
+
+## Changelog
+
+When the Release workflow succeeds for a tag, `.github/workflows/release-notes.yml`
+runs `.github/scripts/changelog.py`. It puts the Changelog at the top of the
+Release's notes, above dist's install and download section. Like
+`notarize.yml`, it is a separate workflow because `release.yml` is generated.
+
+The Changelog lists the pull requests merged since the previous version tag
+(for the first Release, every one up to the tag), in merge order, one line
+each: `#<number>: <title> by @<author>`, with the number and author linked.
+The label picks the section:
+
+| Label | Section | |
+| ----- | ------- | - |
+| `feature` | Features | Something new users can do |
+| `enhancement` | Enhancements | Improves something that exists |
+| `bug` | Bug fixes | |
+| `dependencies` | Dependencies | Dependabot adds it |
+| `documentation` | not listed | |
+| `internal` | not listed | CI, tooling, refactoring, version bumps |
+
+A pull request with several of these labels is listed once, under the first
+section. Empty sections are left out. When nothing is listed, the Changelog
+says "Just some minor enhancements".
+
+Every pull request needs one of these labels: the `PR label` check
+(`.github/workflows/pr-label.yml`) fails without one, and a repository
+ruleset requires that check before anything is merged into `main`. Adding a
+label reruns the check, with no new push.
+
+To rewrite a Release's Changelog by hand, for example after relabelling a
+pull request: `python3 .github/scripts/changelog.py v0.2.0` (add `--dry-run`
+to only print it). It replaces the Changelog it wrote before.
 
 ## macOS signing and notarization
 
