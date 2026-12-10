@@ -1,12 +1,10 @@
-# Records docs/demo.gif, the animation at the top of the README.
-#
-#   brew install vhs ttyd
-#   vhs tools/demo.tape        (from the repository root, with vtop2 installed)
+# The recording inside docs/demo.gif. Run tools/demo.sh, not this file: the
+# script also adds the frame. vtop2 must be installed.
 #
 # The recording shows the real machine: its hostname and its busiest processes.
 # Look at the GIF before you commit it.
 
-Output docs/demo.gif
+Output target/demo-raw.gif
 
 Require vtop2
 
