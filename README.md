@@ -2,6 +2,7 @@
 
 [![Security](https://github.com/voquanghoa/vtop2/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/voquanghoa/vtop2/actions/workflows/security.yml)
 [![Dependabot](https://img.shields.io/badge/Dependabot-enabled-brightgreen?logo=dependabot)](https://docs.github.com/en/code-security/dependabot)
+[![Secret scanning](https://img.shields.io/badge/secret%20scanning-enabled-brightgreen?logo=github)](https://docs.github.com/en/code-security/secret-scanning)
 
 A graphical activity monitor for the command line, written in Rust.
 
