@@ -1,0 +1,35 @@
+{
+	"name": "Champagne",
+	"author": "vtop2",
+	"description": "Black-tie gold: gold dots and a gold selection bar.",
+	"title": {
+		"fg": "#fcda8a"
+	},
+	"chart": {
+		"fg": "#f2c45a",
+		"border": {
+			"type": "line",
+			"fg": "#a8864f"
+		}
+	},
+	"table": {
+		"fg": "#ffe3a3",
+		"items": {
+			"selected": {
+				"bg": "#f2c45a",
+				"fg": "#000000"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#a8864f"
+		}
+	},
+	"footer": {
+		"fg": "#d7b77a"
+	}
+}

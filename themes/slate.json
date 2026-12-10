@@ -1,0 +1,35 @@
+{
+	"name": "Slate",
+	"author": "vtop2",
+	"description": "Cool blue-grey, calm and corporate.",
+	"title": {
+		"fg": "#8ab2da"
+	},
+	"chart": {
+		"fg": "#8ab2da",
+		"border": {
+			"type": "line",
+			"fg": "#62628a"
+		}
+	},
+	"table": {
+		"fg": "#afc3d7",
+		"items": {
+			"selected": {
+				"bg": "#02608a",
+				"fg": "#e4ecf4"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#62628a"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

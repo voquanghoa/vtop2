@@ -1,7 +1,8 @@
-//! Themes: the twelve colour schemes ported from vtop, embedded in the binary.
+//! Themes: the colour schemes embedded in the binary.
 //!
-//! The JSON files in `themes/` are vtop's (credited in NOTICE), except that
-//! seti and certs draw their borders in grey instead of black.
+//! Twelve are vtop's (credited in NOTICE), except that seti and certs draw
+//! their borders in grey instead of black. The others are vtop2's own, marked
+//! `"author": "vtop2"`, in the same format.
 //! A colour a theme leaves out means the terminal default, as in blessed.
 
 use serde::Deserialize;
@@ -10,24 +11,41 @@ use crate::colour::{TermColour, convert};
 
 pub const DEFAULT_THEME: &str = "parallax";
 
-/// Every bundled theme, sorted by name, as vtop listed them.
-const THEMES: [(&str, &str); 12] = [
+/// Every bundled theme, sorted by name, as vtop listed its own.
+const THEMES: [(&str, &str); 29] = [
     ("acid", include_str!("../themes/acid.json")),
+    ("amber", include_str!("../themes/amber.json")),
     ("becca", include_str!("../themes/becca.json")),
+    ("blueprint", include_str!("../themes/blueprint.json")),
     ("brew", include_str!("../themes/brew.json")),
+    ("candy", include_str!("../themes/candy.json")),
     ("certs", include_str!("../themes/certs.json")),
+    ("champagne", include_str!("../themes/champagne.json")),
+    ("citrus", include_str!("../themes/citrus.json")),
     ("dark", include_str!("../themes/dark.json")),
+    ("deep-sea", include_str!("../themes/deep-sea.json")),
+    ("emerald", include_str!("../themes/emerald.json")),
     ("gooey", include_str!("../themes/gooey.json")),
     ("gruvbox", include_str!("../themes/gruvbox.json")),
+    ("matrix", include_str!("../themes/matrix.json")),
+    ("mono", include_str!("../themes/mono.json")),
     ("monokai", include_str!("../themes/monokai.json")),
     ("nord", include_str!("../themes/nord.json")),
     ("parallax", include_str!("../themes/parallax.json")),
+    ("prism", include_str!("../themes/prism.json")),
+    ("rose-gold", include_str!("../themes/rose-gold.json")),
+    ("sage", include_str!("../themes/sage.json")),
+    ("sandstone", include_str!("../themes/sandstone.json")),
     ("seti", include_str!("../themes/seti.json")),
+    ("slate", include_str!("../themes/slate.json")),
+    ("synthwave", include_str!("../themes/synthwave.json")),
+    ("tropical", include_str!("../themes/tropical.json")),
+    ("velvet", include_str!("../themes/velvet.json")),
     ("wizard", include_str!("../themes/wizard.json")),
 ];
 
 /// The names `--theme` accepts, in the Theme Picker's order.
-pub fn names() -> [&'static str; 12] {
+pub fn names() -> [&'static str; 29] {
     THEMES.map(|(name, _)| name)
 }
 
@@ -143,7 +161,7 @@ mod tests {
         for name in names() {
             Theme::by_name(name).unwrap_or_else(|e| panic!("{name}: {e}"));
         }
-        assert_eq!(names().len(), 12);
+        assert_eq!(names().len(), 29);
     }
 
     #[test]
@@ -166,6 +184,34 @@ mod tests {
             .collect();
         files.sort_unstable();
         assert_eq!(names, files);
+    }
+
+    /// A hex colour that exactly equals a palette entry falls back to one of
+    /// the 8 basic colours (docs/adr/0004), so `#808080` would show as yellow.
+    /// vtop's themes keep that quirk; vtop2's own avoid it.
+    #[test]
+    fn own_themes_avoid_the_basic_colour_fallback() {
+        fn colours(value: &serde_json::Value, out: &mut Vec<String>) {
+            match value {
+                serde_json::Value::String(s) if s.starts_with('#') => out.push(s.clone()),
+                serde_json::Value::Object(map) => map.values().for_each(|v| colours(v, out)),
+                _ => {}
+            }
+        }
+        for (name, json) in THEMES {
+            let file: serde_json::Value = serde_json::from_str(json).unwrap();
+            if file["author"] != "vtop2" {
+                continue;
+            }
+            let mut found = Vec::new();
+            colours(&file, &mut found);
+            for colour in found {
+                assert!(
+                    crate::colour::resolves_to_nearest(&colour),
+                    "{name}: {colour} is a palette entry; nudge it by a few steps"
+                );
+            }
+        }
     }
 
     #[test]

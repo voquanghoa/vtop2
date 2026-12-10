@@ -4,7 +4,7 @@ use clap::Parser;
 
 /// `--theme` help, listing the bundled themes as vtop did.
 const THEME_HELP: &str = "Colour theme, overriding the one saved with `\\` (default: parallax) \
-     [acid|becca|brew|certs|dark|gooey|gruvbox|monokai|nord|parallax|seti|wizard]";
+     [acid|amber|becca|blueprint|brew|candy|certs|champagne|citrus|dark|deep-sea|emerald|gooey|gruvbox|matrix|mono|monokai|nord|parallax|prism|rose-gold|sage|sandstone|seti|slate|synthwave|tropical|velvet|wizard]";
 
 /// Graphical activity monitor for the terminal, inspired by vtop.
 #[derive(Debug, Parser)]

@@ -1,0 +1,35 @@
+{
+	"name": "Rose Gold",
+	"author": "vtop2",
+	"description": "Blush pink and copper.",
+	"title": {
+		"fg": "#fcb2b2"
+	},
+	"chart": {
+		"fg": "#f0a98a",
+		"border": {
+			"type": "line",
+			"fg": "#a8807a"
+		}
+	},
+	"table": {
+		"fg": "#ffd0c4",
+		"items": {
+			"selected": {
+				"bg": "#d08a80",
+				"fg": "#1f1f1f"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#a8807a"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

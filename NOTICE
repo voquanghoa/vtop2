@@ -3,7 +3,7 @@ Copyright (c) 2026 Võ Quang Hoà
 
 vtop2 is an independent Rust rewrite inspired by vtop
 (https://github.com/MrRio/vtop). Its screen layout, chart drawing algorithm,
-process-table layout and the twelve bundled themes are ported from vtop.
+process-table layout and twelve of the bundled themes are ported from vtop.
 vtop is distributed under the MIT License reproduced below, and that notice
 applies to those ported portions. The seti and certs themes are modified: their
 borders are grey (#6d6d6d) instead of black (#000000). vtop2 is not affiliated with or endorsed by
@@ -26,7 +26,7 @@ The vtop2 program is also built from Rust crates published under their own
 permissive licenses (MIT, Apache-2.0 and similar); their notices accompany
 binary releases (see docs/releasing.md).
 
-Bundled themes and their original authors (as credited in vtop):
+Themes ported from vtop and their original authors (as credited in vtop):
   acid      lefoy
   becca     James Hall
   brew      James Hall
@@ -39,6 +39,9 @@ Bundled themes and their original authors (as credited in vtop):
   parallax  James Hall
   seti      Kevin Niedermayr
   wizard    James Hall
+
+The other bundled themes, marked "author": "vtop2" in their files, are
+vtop2's own.
 
 --------------------------------------------------------------------------------
 vtop license

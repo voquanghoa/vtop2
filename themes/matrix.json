@@ -1,0 +1,35 @@
+{
+	"name": "Matrix",
+	"author": "vtop2",
+	"description": "Green phosphor rain on a black list.",
+	"title": {
+		"fg": "#5fff5c"
+	},
+	"chart": {
+		"fg": "#0aff5f",
+		"border": {
+			"type": "line",
+			"fg": "#0a6a0a"
+		}
+	},
+	"table": {
+		"fg": "#5fff5c",
+		"items": {
+			"selected": {
+				"bg": "#0ab00a",
+				"fg": "#0a0a0a"
+			},
+			"item": {
+				"fg": "#0ad80a",
+				"bg": "#000000"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#0a6a0a"
+		}
+	},
+	"footer": {
+		"fg": "#0ab00a"
+	}
+}

@@ -1,0 +1,35 @@
+{
+	"name": "Emerald",
+	"author": "vtop2",
+	"description": "Jewel green framed in gold.",
+	"title": {
+		"fg": "#00d7a5"
+	},
+	"chart": {
+		"fg": "#14d98a",
+		"border": {
+			"type": "line",
+			"fg": "#c9a45c"
+		}
+	},
+	"table": {
+		"fg": "#9fe8cf",
+		"items": {
+			"selected": {
+				"bg": "#035f5a",
+				"fg": "#ffdc8f"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#c9a45c"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

@@ -1,0 +1,35 @@
+{
+	"name": "Synthwave",
+	"author": "vtop2",
+	"description": "Neon pink and cyan on a retro grid.",
+	"title": {
+		"fg": "#ff5fd2"
+	},
+	"chart": {
+		"fg": "#14f0ff",
+		"border": {
+			"type": "line",
+			"fg": "#ff5ffa"
+		}
+	},
+	"table": {
+		"fg": "#ffe066",
+		"items": {
+			"selected": {
+				"bg": "#ff5fd2",
+				"fg": "#0a0a0a"
+			},
+			"item": {
+				"fg": "#ffd9fa",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#ff5ffa"
+		}
+	},
+	"footer": {
+		"fg": "#14f0ff"
+	}
+}

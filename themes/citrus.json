@@ -1,0 +1,35 @@
+{
+	"name": "Citrus",
+	"author": "vtop2",
+	"description": "Lemon, lime and orange. Loud on purpose.",
+	"title": {
+		"fg": "#ffd90a"
+	},
+	"chart": {
+		"fg": "#b0ff0a",
+		"border": {
+			"type": "line",
+			"fg": "#ff880a"
+		}
+	},
+	"table": {
+		"fg": "#fff27a",
+		"items": {
+			"selected": {
+				"bg": "#ff880a",
+				"fg": "#0a0a0a"
+			},
+			"item": {
+				"fg": "fg",
+				"bg": "bg"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#ff880a"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}

@@ -127,6 +127,15 @@ fn nearest(r: u8, g: u8, b: u8) -> u8 {
     }
 }
 
+/// Whether a hex colour resolves to its nearest palette entry. A colour that
+/// exactly equals a palette entry does not (see [`nearest`]): it falls back to
+/// one of the 8 basic colours, which surprises anyone writing a new theme.
+#[cfg(test)]
+pub fn resolves_to_nearest(colour: &str) -> bool {
+    let [r, g, b] = hex_to_rgb(colour);
+    nearest(r, g, b) == nearest_in(&PALETTE[..], [r, g, b])
+}
+
 /// The first entry of `palette` with the smallest weighted distance.
 fn nearest_in(palette: &[[u8; 3]], rgb: [u8; 3]) -> u8 {
     let mut best = 0;
@@ -201,6 +210,9 @@ mod tests {
         assert_eq!(convert("#ffffff"), TermColour::Indexed(7));
         assert_eq!(convert("#0000ff"), TermColour::Indexed(4)); // palette 21
         assert_eq!(convert("#fffffe"), TermColour::Indexed(15)); // not in the palette
+        assert!(!resolves_to_nearest("#ffffff"));
+        assert!(resolves_to_nearest("#fffffe"));
+        assert!(resolves_to_nearest("#000000")); // black is basic either way
     }
 
     #[test]

@@ -1,0 +1,35 @@
+{
+	"name": "Blueprint",
+	"author": "vtop2",
+	"description": "Engineering drawing: white ink on blueprint blue.",
+	"title": {
+		"fg": "#8ad8ff"
+	},
+	"chart": {
+		"fg": "#f2f8ff",
+		"border": {
+			"type": "line",
+			"fg": "#8ad8ff"
+		}
+	},
+	"table": {
+		"fg": "#fcfcfc",
+		"items": {
+			"selected": {
+				"bg": "#d9ffff",
+				"fg": "#00608a"
+			},
+			"item": {
+				"fg": "#f2f8ff",
+				"bg": "#00608a"
+			}
+		},
+		"border": {
+			"type": "line",
+			"fg": "#8ad8ff"
+		}
+	},
+	"footer": {
+		"fg": "fg"
+	}
+}
