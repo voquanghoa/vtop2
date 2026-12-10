@@ -71,8 +71,10 @@ impl InstallMethod {
     /// The shell command that updates this copy, as shown to the user.
     pub fn command(&self) -> Option<String> {
         match self {
+            // `;`, not `&&`: `brew update` fails when any tap is broken,
+            // even one that has nothing to do with vtop2.
             InstallMethod::Homebrew { .. } => {
-                Some("brew update && brew upgrade voquanghoa/tap/vtop2".to_owned())
+                Some("brew update; brew upgrade voquanghoa/tap/vtop2".to_owned())
             }
             InstallMethod::Script { .. } => Some(format!("curl -LsSf {INSTALL_SCRIPT} | sh")),
             InstallMethod::Manual => None,
@@ -408,6 +410,17 @@ mod tests {
         assert!(brew.can_update());
         assert!(!InstallMethod::Manual.can_update());
         assert_eq!(InstallMethod::Manual.command(), None);
+    }
+
+    #[test]
+    fn a_failing_brew_update_does_not_stop_the_upgrade() {
+        let brew = InstallMethod::Homebrew {
+            prefix: "/opt/homebrew".into(),
+        };
+        assert_eq!(
+            brew.command().as_deref(),
+            Some("brew update; brew upgrade voquanghoa/tap/vtop2")
+        );
     }
 
     #[test]

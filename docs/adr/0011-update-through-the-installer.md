@@ -1,6 +1,6 @@
 # vtop2 updates through the tool that installed it, never by replacing itself
 
-vtop2 checks for a newer Release and can run an Update, but it never downloads or writes its own binary. It runs the installer that put it there: `brew update && brew upgrade voquanghoa/tap/vtop2` for a Homebrew copy, or `install.sh` for a copy in `~/.local/bin` on Linux. It cannot tell how any other copy was installed, so for those it only shows the Release's address.
+vtop2 checks for a newer Release and can run an Update, but it never downloads or writes its own binary. It runs the installer that put it there: `brew update; brew upgrade voquanghoa/tap/vtop2` for a Homebrew copy (the upgrade runs even when `brew update` fails on an unrelated, broken tap), or `install.sh` for a copy in `~/.local/bin` on Linux. It cannot tell how any other copy was installed, so for those it only shows the Release's address.
 
 A binary that rewrites itself would leave Homebrew believing the old version is installed, and a later `brew upgrade` could overwrite or fail on it. It would also make vtop2 responsible for downloading, verifying and installing code, which Homebrew and `install.sh` already do.
 
