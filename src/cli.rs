@@ -26,6 +26,11 @@ pub struct Cli {
     #[arg(long, value_name = "milliseconds", default_value_t = 300,
           value_parser = clap::value_parser!(u64).range(1..))]
     pub update_interval: u64,
+
+    /// Do not check for a new version (to turn it off for good, put
+    /// `check_updates = false` in the config file)
+    #[arg(long = "no-update-check", action = clap::ArgAction::SetFalse)]
+    pub update_check: bool,
 }
 
 #[cfg(test)]
@@ -43,6 +48,7 @@ mod tests {
         assert!(cli.mouse);
         assert_eq!(cli.quit_after, 0);
         assert_eq!(cli.update_interval, 300);
+        assert!(cli.update_check);
     }
 
     #[test]
@@ -55,11 +61,13 @@ mod tests {
             "5",
             "--update-interval",
             "100",
+            "--no-update-check",
         ]);
         assert_eq!(cli.theme.as_deref(), Some("nord"));
         assert!(!cli.mouse);
         assert_eq!(cli.quit_after, 5);
         assert_eq!(cli.update_interval, 100);
+        assert!(!cli.update_check);
     }
 
     #[test]

@@ -2,25 +2,59 @@
 
 use std::io;
 use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use ratatui::DefaultTerminal;
 use ratatui::Frame;
-use ratatui::crossterm::event;
+use ratatui::crossterm::event::{self, Event, KeyCode, KeyModifiers};
 
 use crate::cli::Cli;
 use crate::dashboard::{Dashboard, Effect};
+use crate::notice::{self, Notice};
 use crate::sensors::{
     CPU_POLL_INTERVAL, CpuSensor, MEMORY_POLL_INTERVAL, MemorySensor, PROCESS_POLL_INTERVAL,
     ProcessSensor,
 };
 use crate::ui;
+use crate::update::{self, InstallMethod, State};
 
 /// vtop refreshed the clock and load average once a second.
 const HEADER_INTERVAL: Duration = Duration::from_secs(1);
 
 /// After `c` / `m`, vtop selected the first row 200 ms later.
 const SORT_SELECT_DELAY: Duration = Duration::from_millis(200);
+
+/// How the screen was closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exit {
+    /// `q` or Esc.
+    Quit,
+    /// Ctrl+C or `--quit-after`: leave without asking anything.
+    Silent,
+    /// `!` or a click on the Update Notice.
+    Update,
+}
+
+/// What the App knows about updates when it starts.
+pub struct Updates {
+    pub method: InstallMethod,
+    /// What earlier runs learned.
+    pub state: State,
+    /// The running Update Check, if one was due.
+    pub check: Option<Receiver<String>>,
+}
+
+impl Updates {
+    /// The Notice for `latest`, if it is newer than this version.
+    fn notice(&self, latest: &str) -> Option<Notice> {
+        update::is_newer(latest, update::CURRENT).then(|| Notice {
+            version: latest.to_owned(),
+            can_update: self.method.can_update(),
+            skipped: self.state.is_skipped(latest),
+        })
+    }
+}
 
 /// The terminal, the sensors and the clocks around a [`Dashboard`].
 pub struct App {
@@ -30,7 +64,11 @@ pub struct App {
     config: Option<PathBuf>,
     update_interval: Duration,
     quit_at: Option<Instant>,
-    should_quit: bool,
+    exit: Option<Exit>,
+    /// `None` when update checks are turned off.
+    updates: Option<Updates>,
+    /// When the Update Notice appeared.
+    notice_since: Instant,
 
     cpu: CpuSensor,
     memory: MemorySensor,
@@ -55,7 +93,12 @@ struct Timers {
 }
 
 impl App {
-    pub fn new(cli: &Cli, theme: String, config: Option<PathBuf>) -> Result<Self, sysinfo::Error> {
+    pub fn new(
+        cli: &Cli,
+        theme: String,
+        config: Option<PathBuf>,
+        updates: Option<Updates>,
+    ) -> Result<Self, sysinfo::Error> {
         let quit_at =
             (cli.quit_after > 0).then(|| Instant::now() + Duration::from_secs(cli.quit_after));
         let mut app = Self {
@@ -64,7 +107,9 @@ impl App {
             config,
             update_interval: Duration::from_millis(cli.update_interval),
             quit_at,
-            should_quit: false,
+            exit: None,
+            updates,
+            notice_since: Instant::now(),
             cpu: CpuSensor::new()?,
             memory: MemorySensor::new()?,
             processes: ProcessSensor::new()?,
@@ -81,7 +126,9 @@ impl App {
         Ok(app)
     }
 
-    pub fn run(mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+    /// Runs until the user leaves. Also returns the Update Notice, if there
+    /// was one, for what happens after the screen closes.
+    pub fn run(mut self, terminal: &mut DefaultTerminal) -> io::Result<(Exit, Option<Notice>)> {
         let start = Instant::now();
         let mut timers = Timers {
             draw: start + self.update_interval,
@@ -92,14 +139,35 @@ impl App {
         };
         let size = terminal.size()?;
         self.dashboard = Dashboard::new(&self.theme, self.mouse, (size.width, size.height));
+        // A newer Release found by an earlier run shows at once.
+        let known = self
+            .updates
+            .as_ref()
+            .and_then(|u| u.state.available(update::CURRENT))
+            .map(str::to_owned);
+        if let Some(latest) = known {
+            self.show_notice(&latest);
+        }
+        let mut animate_at = start;
         terminal.draw(|frame| self.draw(frame))?;
 
-        while !self.should_quit {
+        while self.exit.is_none() {
             let now = Instant::now();
             if self.quit_at.is_some_and(|t| now >= t) {
                 break;
             }
             let mut redraw = false;
+            if let Some(latest) = self.check_result() {
+                self.show_notice(&latest);
+                redraw = true;
+            }
+            let shimmering = self.dashboard.notice().is_some_and(|n| !n.skipped);
+            if shimmering && now >= animate_at {
+                let ms = now.duration_since(self.notice_since).as_millis() as u64;
+                self.dashboard.animate(ms);
+                animate_at = now + Duration::from_millis(notice::next_frame_in(ms));
+                redraw = true;
+            }
             if now >= timers.cpu {
                 self.cpu.poll();
                 timers.cpu = now + CPU_POLL_INTERVAL;
@@ -145,30 +213,56 @@ impl App {
             .into_iter()
             .chain(self.quit_at)
             .chain(self.select_first_at)
+            .chain(shimmering.then_some(animate_at))
             .min()
             .expect("there is always a timer");
             if event::poll(next.saturating_duration_since(Instant::now()))? {
                 // Handle everything that is waiting, then redraw once.
                 loop {
-                    let effects = self.dashboard.handle_event(event::read()?);
+                    let event = event::read()?;
+                    let interrupt = is_ctrl_c(&event);
+                    let effects = self.dashboard.handle_event(event);
                     for effect in effects {
                         self.perform(effect);
                     }
-                    if self.should_quit || !event::poll(Duration::ZERO)? {
+                    if interrupt && self.exit == Some(Exit::Quit) {
+                        self.exit = Some(Exit::Silent);
+                    }
+                    if self.exit.is_some() || !event::poll(Duration::ZERO)? {
                         break;
                     }
                 }
-                if !self.should_quit {
+                if self.exit.is_none() {
                     terminal.draw(|frame| self.draw(frame))?;
                 }
             }
         }
-        Ok(())
+        // A check that finished just now still counts.
+        if let Some(latest) = self.check_result() {
+            self.show_notice(&latest);
+        }
+        let notice = self.dashboard.notice().cloned();
+        Ok((self.exit.unwrap_or(Exit::Silent), notice))
+    }
+
+    fn check_result(&self) -> Option<String> {
+        self.updates.as_ref()?.check.as_ref()?.try_recv().ok()
+    }
+
+    fn show_notice(&mut self, latest: &str) {
+        if let Some(notice) = self.updates.as_ref().and_then(|u| u.notice(latest))
+            && self.dashboard.notice() != Some(&notice)
+        {
+            self.notice_since = Instant::now();
+            self.dashboard.set_notice(notice);
+        }
     }
 
     fn perform(&mut self, effect: Effect) {
         match effect {
-            Effect::Quit => self.should_quit = true,
+            Effect::Quit => self.exit = Some(Exit::Quit),
+            Effect::Update => self.exit = Some(Exit::Update),
+            Effect::OpenReleasePage => update::open_release_page(),
             Effect::Kill(group) => group.terminate(),
             Effect::SaveTheme(name) => {
                 // The theme stays applied for this session even if saving
@@ -200,6 +294,11 @@ impl App {
             .model(&self.hostname, self.load_average, self.clock);
         ui::render(&model, area.width, area.height).paint(frame.buffer_mut(), area);
     }
+}
+
+fn is_ctrl_c(event: &Event) -> bool {
+    matches!(event, Event::Key(key)
+        if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
 }
 
 /// The local wall-clock time as (hours, minutes, seconds).

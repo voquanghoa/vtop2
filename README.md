@@ -91,6 +91,7 @@ vtop2 [OPTIONS]
       --no-mouse                     Disable mouse interactivity
       --quit-after <seconds>         Quit after the given number of seconds (0 = never)
       --update-interval <milliseconds> Milliseconds between screen updates (default: 300)
+      --no-update-check              Do not check for a new version
   -V, --version                      Print version
   -h, --help                         Print help
 ```
@@ -100,6 +101,26 @@ If your fingers keep typing `top`, you can add an alias:
 ```sh
 alias top="vtop2"
 alias oldtop="/usr/bin/top"
+```
+
+## Updates
+
+vtop2 checks for a new version in the background, at most once a day, using
+`curl`. When there is one, the Footer says so in place of the project address.
+
+- Installed with Homebrew or the Linux install script: press `!` (or click the
+  message) to update and restart. When you quit with `q` or `Esc`, vtop2 asks
+  whether to update: `y` updates, `n` asks again tomorrow, `k` skips that
+  version.
+- Installed another way: click the message to open the release page. Quitting
+  prints its address.
+
+Nothing is installed unless you ask. To turn the check off for one run, use
+`vtop2 --no-update-check`. To turn it off for good, add this line to
+`~/.config/vtop2/config.toml`:
+
+```toml
+check_updates = false
 ```
 
 ## Keyboard shortcuts
@@ -119,6 +140,7 @@ alias oldtop="/usr/bin/top"
 | `-` / `+`           | Zoom the charts out / in                        |
 | `\`                 | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
 | `?`                 | Show every key                                  |
+| `!`                 | Update, when the Footer offers a new version    |
 | `q`, `Esc`, `Ctrl+C` | Quit                                           |
 
 With a mouse, scroll or click in the process list, and click a column header

@@ -12,6 +12,7 @@ use crate::details;
 use crate::fuzzy;
 use crate::input::{Action, Input, ListCommand};
 use crate::list::ListState;
+use crate::notice::Notice;
 use crate::picker::{self, ThemePicker};
 use crate::sensors::{ProcessGroup, SortOrder, sort_groups};
 use crate::theme::{self, Theme};
@@ -28,6 +29,10 @@ pub enum Effect {
     /// Switch the sensor's Sort Order, re-poll, and call `select_first`
     /// 200 ms later, as vtop did. Only sent when the Sort Order changes.
     Sort(SortOrder),
+    /// Close the screen, run the Update and start the new version.
+    Update,
+    /// Show the newest Release in the browser: vtop2 cannot update itself.
+    OpenReleasePage,
 }
 
 #[derive(Debug)]
@@ -72,6 +77,10 @@ pub struct Dashboard {
     mouse: bool,
     /// The screen size, for the Process List's height.
     size: (u16, u16),
+    /// The Update Notice, once a newer Release is known.
+    notice: Option<Notice>,
+    /// How long the Notice has been shown, for its shimmer.
+    notice_ms: u64,
 }
 
 impl Dashboard {
@@ -103,7 +112,35 @@ impl Dashboard {
             input: Input::default(),
             mouse,
             size,
+            notice: None,
+            notice_ms: 0,
         }
+    }
+
+    pub fn set_notice(&mut self, notice: Notice) {
+        self.notice = Some(notice);
+    }
+
+    pub fn notice(&self) -> Option<&Notice> {
+        self.notice.as_ref()
+    }
+
+    /// Moves the Notice's shimmer to `ms` after it appeared.
+    pub fn animate(&mut self, ms: u64) {
+        self.notice_ms = ms;
+    }
+
+    /// What a click on the Update Notice asks for, if `(x, y)` is on it.
+    fn notice_click(&self, x: i32, y: i32) -> Option<Effect> {
+        let notice = self.notice.as_ref()?;
+        let (row, columns, _) = ui::notice_area(&self.layout(), notice);
+        (y == row && columns.contains(&x)).then_some({
+            if notice.can_update {
+                Effect::Update
+            } else {
+                Effect::OpenReleasePage
+            }
+        })
     }
 
     fn load(index: usize) -> Theme {
@@ -217,7 +254,7 @@ impl Dashboard {
                 self.query.pop();
                 self.search_changed();
             }
-            KeyCode::Char(c) if !"[]|\\?{}".contains(c) => {
+            KeyCode::Char(c) if !"[]|\\?{}!".contains(c) => {
                 self.query.push(c);
                 self.search_changed();
             }
@@ -285,6 +322,9 @@ impl Dashboard {
             if i32::from(mouse.row) == row && columns.contains(&i32::from(mouse.column)) {
                 self.toggle_full_screen();
                 return Vec::new();
+            }
+            if let Some(effect) = self.notice_click(i32::from(mouse.column), i32::from(mouse.row)) {
+                return vec![effect];
             }
         }
         if let Event::Key(key) = event
@@ -534,6 +574,13 @@ impl Dashboard {
             Action::Find(c) => self.find(c),
             Action::TogglePause => self.paused = !self.paused,
             Action::OpenHelp => self.help = true,
+            Action::Update => {
+                return self
+                    .notice
+                    .as_ref()
+                    .filter(|n| n.can_update)
+                    .map(|_| Effect::Update);
+            }
             Action::OpenDetails => {
                 self.details = self
                     .groups
@@ -561,6 +608,7 @@ impl Dashboard {
     ) -> ScreenModel<'a> {
         ScreenModel {
             theme: &self.theme,
+            notice: self.notice.as_ref().map(|n| (n, self.notice_ms)),
             picker: self.picker.as_ref().map(|p| PickerView {
                 selected: p.selected(),
                 scroll: p.scroll(),
@@ -689,6 +737,70 @@ mod tests {
         // Reopening starts on the theme now in use.
         press(&mut dashboard, KeyCode::Char('\\'));
         assert_eq!(dashboard.picker.as_ref().unwrap().selected(), 11);
+    }
+
+    fn with_notice(can_update: bool) -> Dashboard {
+        let mut dashboard = Dashboard::new("parallax", true, (120, 24));
+        dashboard.set_notice(Notice {
+            version: "9.9.9".into(),
+            can_update,
+            skipped: false,
+        });
+        dashboard
+    }
+
+    fn click(dashboard: &mut Dashboard, column: u16, row: u16) -> Vec<Effect> {
+        dashboard.handle_event(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Up(MouseButton::Left),
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }))
+    }
+
+    #[test]
+    fn the_update_notice_takes_the_urls_place() {
+        let plain = Dashboard::new("parallax", true, (120, 24));
+        assert!(screen_text(&plain, 120, 24)[23].contains(ui::PROJECT_URL));
+        let footer = screen_text(&with_notice(true), 120, 24)[23].clone();
+        assert!(footer.ends_with("⬆ 9.9.9 available · press ! to update "));
+        assert!(!footer.contains("github.com"));
+        let footer = screen_text(&with_notice(false), 120, 24)[23].clone();
+        assert!(footer.ends_with("⬆ 9.9.9 available "));
+    }
+
+    #[test]
+    fn bang_and_a_click_update_when_vtop2_can() {
+        let mut dashboard = with_notice(true);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('!')),
+            vec![Effect::Update]
+        );
+        assert_eq!(click(&mut dashboard, 110, 23), vec![Effect::Update]);
+        assert_eq!(click(&mut dashboard, 10, 23), vec![]);
+        // Also from the full screen list, where typing searches.
+        dashboard.toggle_full_screen();
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('!')),
+            vec![Effect::Update]
+        );
+    }
+
+    #[test]
+    fn a_manual_install_only_opens_the_release_page() {
+        let mut dashboard = with_notice(false);
+        assert_eq!(press(&mut dashboard, KeyCode::Char('!')), vec![]);
+        assert_eq!(
+            click(&mut dashboard, 115, 23),
+            vec![Effect::OpenReleasePage]
+        );
+    }
+
+    #[test]
+    fn bang_does_nothing_without_a_newer_release() {
+        let mut dashboard = Dashboard::new("parallax", true, (120, 24));
+        assert_eq!(press(&mut dashboard, KeyCode::Char('!')), vec![]);
+        assert_eq!(click(&mut dashboard, 110, 23), vec![]);
     }
 
     #[test]

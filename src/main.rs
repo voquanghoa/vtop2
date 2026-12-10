@@ -11,20 +11,25 @@ mod fuzzy;
 mod help;
 mod input;
 mod list;
+mod notice;
 mod picker;
 mod sensors;
 mod table;
 mod theme;
 mod ui;
+mod update;
 
 use std::io;
+use std::path::Path;
 
 use clap::Parser;
 use ratatui::crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
 
-use crate::app::App;
+use crate::app::{App, Exit, Updates};
 use crate::cli::Cli;
+use crate::notice::Notice;
+use crate::update::{Answer, InstallMethod, State};
 
 fn main() -> io::Result<()> {
     let cli = Cli::parse();
@@ -40,6 +45,21 @@ fn main() -> io::Result<()> {
         }
     };
 
+    // The Update Check runs on its own thread; the screen does not wait.
+    let checks = cli.update_check && config.as_deref().is_none_or(config::check_updates);
+    let state_path = update::state_path().filter(|_| checks);
+    let method = InstallMethod::current();
+    let updates = state_path.as_deref().map(|path| {
+        let state = State::load(path);
+        Updates {
+            method: method.clone(),
+            check: state
+                .check_due(update::now())
+                .then(|| update::check_in_background(path.to_owned())),
+            state,
+        }
+    });
+
     // ratatui::init enters the alternate screen and raw mode, and installs a
     // panic hook that restores the terminal before the panic message prints.
     let mut terminal = ratatui::init();
@@ -47,7 +67,7 @@ fn main() -> io::Result<()> {
         execute!(io::stdout(), EnableMouseCapture)?;
     }
 
-    let result = match App::new(&cli, theme, config) {
+    let result = match App::new(&cli, theme, config.clone(), updates) {
         Ok(app) => app.run(&mut terminal),
         Err(err) => Err(io::Error::other(err.to_string())),
     };
@@ -56,5 +76,49 @@ fn main() -> io::Result<()> {
         let _ = execute!(io::stdout(), DisableMouseCapture);
     }
     ratatui::restore();
-    result
+    let (exit, notice) = result?;
+    if let (Some(notice), Some(path)) = (notice, state_path) {
+        after_the_screen(&cli, exit, &notice, &method, &path, config.as_deref())?;
+    }
+    Ok(())
+}
+
+/// Once the screen is gone: run the Update asked for with `!`, or after `q`
+/// or Esc offer it.
+fn after_the_screen(
+    cli: &Cli,
+    exit: Exit,
+    notice: &Notice,
+    method: &InstallMethod,
+    state_path: &Path,
+    config: Option<&Path>,
+) -> io::Result<()> {
+    let version = &notice.version;
+    match exit {
+        Exit::Silent => {}
+        Exit::Update => {
+            if !update::run(method, version) {
+                // Leave the error on screen until it has been read.
+                println!("\nPress Enter to go back to vtop2.");
+                io::stdin().read_line(&mut String::new())?;
+            }
+            return Err(update::restart(method));
+        }
+        Exit::Quit if cli.quit_after > 0 || !update::interactive() => {}
+        Exit::Quit if !method.can_update() => println!("{}", update::manual_message(version)),
+        Exit::Quit => {
+            let mut state = State::load(state_path);
+            if state.should_ask(version, update::now()) {
+                let answer = update::prompt(version, config)?;
+                if answer == Answer::Yes {
+                    update::run(method, version);
+                } else {
+                    state.answer(answer, version, update::now());
+                    // If it cannot be saved, the next quit just asks again.
+                    let _ = state.save(state_path);
+                }
+            }
+        }
+    }
+    Ok(())
 }

@@ -5,6 +5,7 @@
 //!
 //! ```toml
 //! theme = "nord"
+//! check_updates = false  # never check for a new version
 //! ```
 //!
 //! The theme in use at startup is `--theme` if given, else the saved theme,
@@ -41,6 +42,15 @@ pub fn saved_theme(path: &Path) -> Option<String> {
     Theme::by_name(name).is_ok().then(|| name.to_owned())
 }
 
+/// `false` only if the file says `check_updates = false`.
+pub fn check_updates(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| text.parse::<toml::Table>().ok())
+        .and_then(|table| table.get("check_updates")?.as_bool())
+        .unwrap_or(true)
+}
+
 /// Saves `theme`, keeping any other settings already in the file.
 pub fn save_theme(path: &Path, theme: &str) -> std::io::Result<()> {
     let mut table: toml::Table = std::fs::read_to_string(path)
@@ -68,6 +78,22 @@ pub fn startup_theme(cli: Option<&str>, saved: Option<String>) -> Result<String,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_checks_are_on_unless_the_file_says_false() {
+        let dir = std::env::temp_dir().join(format!("vtop2-checks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        assert!(check_updates(&path), "no file");
+        std::fs::write(&path, "theme = \"nord\"\n").unwrap();
+        assert!(check_updates(&path));
+        std::fs::write(&path, "check_updates = false\n").unwrap();
+        assert!(!check_updates(&path));
+        // Saving a theme keeps the setting.
+        save_theme(&path, "acid").unwrap();
+        assert!(!check_updates(&path));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("vtop2-config-{}-{name}", std::process::id()));

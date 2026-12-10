@@ -7,6 +7,7 @@ use crate::chart::{self, History, ZoomLevel};
 use crate::colour::TermColour;
 use crate::details;
 use crate::help;
+use crate::notice::{self, Notice};
 use crate::picker;
 use crate::sensors::{ProcessGroup, SortColumn, SortOrder};
 use crate::table::{self, Table};
@@ -81,6 +82,9 @@ pub struct ScreenModel<'a> {
     pub details: Option<DetailsView<'a>>,
     /// The Process List fills the screen, filtered by this search.
     pub full_screen: Option<SearchView<'a>>,
+    /// The Update Notice, which takes the project URL's place, and for how
+    /// many milliseconds it has been shown.
+    pub notice: Option<(&'a Notice, u64)>,
 }
 
 /// The full screen Process List's search: the query, and how many Process
@@ -246,6 +250,44 @@ pub fn header_column(layout: &Layout, sort: SortOrder, x: i32) -> Option<SortCol
     SortColumn::ALL.get(index).copied()
 }
 
+fn footer_keys(full_screen: bool) -> &'static [(&'static str, &'static str)] {
+    if full_screen {
+        &FULL_SCREEN_KEYS
+    } else {
+        &FOOTER_KEYS
+    }
+}
+
+/// Where the Update Notice is drawn: its row, columns and text.
+pub fn notice_area(layout: &Layout, notice: &Notice) -> (i32, std::ops::Range<i32>, String) {
+    // Each binding is two spaces, the key, a space and the action.
+    let keys_width: usize = footer_keys(layout.full_screen)
+        .iter()
+        .map(|(key, action)| key.chars().count() + action.chars().count() + 3)
+        .sum();
+    let (x, text) = notice.place(layout.cols, keys_width as i32);
+    let end = x + text.chars().count() as i32;
+    (layout.rows - 1, x..end, text)
+}
+
+fn render_notice(screen: &mut Screen, theme: &Theme, layout: &Layout, notice: &Notice, ms: u64) {
+    let (row, columns, text) = notice_area(layout, notice);
+    let len = text.chars().count();
+    for (i, (x, ch)) in columns.zip(text.chars()).enumerate() {
+        let level = if notice.skipped {
+            0
+        } else {
+            notice::glow(i, len, ms)
+        };
+        // The chart colour: unlike the title colour, every theme shows it.
+        let attr = Attr {
+            bold: !notice.skipped,
+            ..Attr::fg(notice::lit(theme.chart, level))
+        };
+        screen.set(x, row, attr, ch);
+    }
+}
+
 pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     let layout = Layout::for_mode(cols, rows, model.full_screen.is_some());
     let theme = model.theme;
@@ -293,18 +335,15 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
 
     // Footer.
     let mut footer = String::new();
-    let keys: &[(&str, &str)] = if layout.full_screen {
-        &FULL_SCREEN_KEYS
-    } else {
-        &FOOTER_KEYS
-    };
-    for (key, action) in keys {
+    for (key, action) in footer_keys(layout.full_screen) {
         footer.push_str(&format!(
             "  {{white-bg}}{{black-fg}}{key}{{/black-fg}}{{/white-bg}} {action}"
         ));
     }
-    footer.push_str("{|}");
-    footer.push_str(PROJECT_URL);
+    if model.notice.is_none() {
+        footer.push_str("{|}");
+        footer.push_str(PROJECT_URL);
+    }
     Element {
         left: 0,
         top: layout.rows - 1,
@@ -315,6 +354,9 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         ..Element::default()
     }
     .render(&mut screen);
+    if let Some((notice, shown_ms)) = model.notice {
+        render_notice(&mut screen, theme, &layout, notice, shown_ms);
+    }
 
     if !layout.full_screen {
         render_charts(&mut screen, model, &layout);

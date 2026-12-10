@@ -362,7 +362,8 @@ impl Screen {
             .then(|| (y * self.width + x) as usize)
     }
 
-    fn set(&mut self, x: i32, y: i32, attr: Attr, ch: char) {
+    /// Writes one cell; outside the screen it does nothing.
+    pub fn set(&mut self, x: i32, y: i32, attr: Attr, ch: char) {
         if let Some(i) = self.index(x, y) {
             self.cells[i] = (attr, ch);
         }

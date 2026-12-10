@@ -32,6 +32,8 @@ pub enum Action {
     TogglePause,
     OpenThemePicker,
     OpenHelp,
+    /// `!`: run the Update the Notice offers.
+    Update,
     /// Enter: Process Details for the selected Process Group.
     OpenDetails,
 }
@@ -98,6 +100,7 @@ impl Input {
             KeyCode::Char('\\') => Action::OpenThemePicker,
             KeyCode::Char('|') => Action::TogglePause,
             KeyCode::Char('?') => Action::OpenHelp,
+            KeyCode::Char('!') => Action::Update,
             KeyCode::Enter => Action::OpenDetails,
             KeyCode::Char(c) if c.is_alphanumeric() => Action::Find(c),
             _ => return Vec::new(),

@@ -22,7 +22,7 @@ The lower-right panel listing Process Groups as a table.
 _Avoid_: process table, task list
 
 **Footer**:
-The bottom row listing the key bindings on the left and the project URL on the right.
+The bottom row listing the key bindings on the left and the project URL, or the Update Notice, on the right.
 
 **Zoom Level**:
 How many screen columns one sample occupies in both charts, from 1/8 (zoomed out) to 8 (zoomed in).
@@ -77,6 +77,24 @@ _Avoid_: filter, find
 **Pause**:
 Freezing the Process List's rows while the charts keep updating.
 _Avoid_: freeze, hold
+
+### Updating
+
+**Update Check**:
+Asking, in the background and at most once a day, whether a Release newer than the running one exists.
+_Avoid_: auto-update (nothing is installed without the user's consent)
+
+**Update Notice**:
+The highlighted message that takes the project URL's place in the Footer when a newer Release exists.
+_Avoid_: banner, popup, notification
+
+**Update Prompt**:
+The question asked in the terminal after the user quits, offering to update, to be asked later, or to skip that Release.
+_Avoid_: update dialog
+
+**Update**:
+Replacing the installed vtop2 with a newer Release by running the tool that installed it.
+_Avoid_: self-update, upgrade
 
 ### Distribution
 

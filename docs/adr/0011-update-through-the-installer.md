@@ -1,0 +1,18 @@
+# vtop2 updates through the tool that installed it, never by replacing itself
+
+vtop2 checks for a newer Release and can run an Update, but it never downloads or writes its own binary. It runs the installer that put it there: `brew update && brew upgrade voquanghoa/tap/vtop2` for a Homebrew copy, or `install.sh` for a copy in `~/.local/bin` on Linux. It cannot tell how any other copy was installed, so for those it only shows the Release's address.
+
+A binary that rewrites itself would leave Homebrew believing the old version is installed, and a later `brew upgrade` could overwrite or fail on it. It would also make vtop2 responsible for downloading, verifying and installing code, which Homebrew and `install.sh` already do.
+
+Nothing is installed without the user asking. The Update Check runs on a background thread, at most once a day, and asks GitHub which tag `releases/latest` redirects to. It uses the system's `curl`, so vtop2 needs no HTTP or TLS crate, and unlike GitHub's API that address has no rate limit. `--no-update-check`, or `check_updates = false` in the config file, turns it off.
+
+## Considered options
+
+- **Self-replacing binary** (for example the `self_update` crate): rejected, for the reasons above, and for the dependencies it adds.
+- **Asking before the screen opens**: rejected. People open a monitor when the machine is struggling and want to see it at once. vtop2 asks after `q` or Esc instead, and never after Ctrl+C.
+
+## Consequences
+
+- vtop2 now uses the network. Without `curl`, or offline, the check does nothing and says nothing.
+- A copy installed by `install.sh` into another directory (`VTOP2_INSTALL_DIR`) is treated as a manual install.
+- What vtop2 learned (the newest version, a skipped one, when to ask again) is kept in `$XDG_STATE_HOME/vtop2/update.toml`, apart from the user's settings in the config file.
