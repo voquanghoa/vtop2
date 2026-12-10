@@ -9,10 +9,12 @@ decisions are in [ADR 0010](adr/0010-release-with-dist-and-own-homebrew-tap.md).
 A release starts when you push a tag `vX.Y.Z` that matches `version` in
 `Cargo.toml`. The tag starts `.github/workflows/release.yml`. [dist](https://github.com/axodotdev/cargo-dist)
 generates this file from `dist-workspace.toml`. Do not edit it by hand: change
-the configuration, then run `dist generate`. There is one exception: the
-author of the commits in the tap (`GITHUB_USER` and `GITHUB_EMAIL` in the
-`publish-homebrew-formula` job) is the maintainer, not dist's bot. `dist
-generate` writes the bot back, so set the two values again after it. The workflow runs on
+the configuration, then run `dist generate`. There are two exceptions, both in
+the `publish-homebrew-formula` job. The author of the commits in the tap
+(`GITHUB_USER` and `GITHUB_EMAIL`) is the maintainer, not dist's bot. And
+before `brew style`, `.github/scripts/tidy-formula.py` fixes what it would
+report in dist's formula (a `vtop2-source` checkout step fetches the script).
+`dist generate` removes both, so set them again after it. The workflow runs on
 GitHub-hosted runners and does these steps:
 
 1. It builds `vtop2` for macOS (Apple Silicon and Intel) and Linux (ARM64 and
