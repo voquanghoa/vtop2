@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="light">
+<html lang="en" data-mode="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,9 +15,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css">
   <script>
-    // Before the first paint, so a visitor who chose dark sees no light flash.
+    // Before the first paint, so a visitor who chose light sees no dark flash.
     try {
-      if (localStorage.getItem('mode') === 'dark') document.documentElement.dataset.mode = 'dark';
+      if (localStorage.getItem('mode') === 'light') document.documentElement.dataset.mode = 'light';
     } catch {}
   </script>
 </head>
