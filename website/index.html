@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mode="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,6 +14,12 @@
   <meta property="og:image" content="https://vtop2.teknova.com.vn/assets/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Before the first paint, so a visitor who chose dark sees no light flash.
+    try {
+      if (localStorage.getItem('mode') === 'dark') document.documentElement.dataset.mode = 'dark';
+    } catch {}
+  </script>
 </head>
 <body>
   <header class="nav">
@@ -24,6 +30,10 @@
         <a href="#install">Install</a>
         <a href="#themes">Themes</a>
         <a href="https://github.com/voquanghoa/vtop2">GitHub</a>
+        <button type="button" id="mode-toggle" aria-label="Dark theme" aria-pressed="false">
+          <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A9 9 0 0 1 9.500 3a9 9 0 1 0 11.500 11.500Z"/></svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+        </button>
       </nav>
     </div>
   </header>
