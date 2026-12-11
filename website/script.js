@@ -14,6 +14,21 @@ for (const button of document.querySelectorAll('.copy')) {
   });
 }
 
+// Light or dark page, remembered for the next visit.
+const root = document.documentElement;
+const modeToggle = document.getElementById('mode-toggle');
+const showMode = () => modeToggle.setAttribute('aria-pressed', String(root.dataset.mode === 'dark'));
+showMode();
+modeToggle.addEventListener('click', () => {
+  root.dataset.mode = root.dataset.mode === 'dark' ? 'light' : 'dark';
+  showMode();
+  try {
+    localStorage.setItem('mode', root.dataset.mode);
+  } catch {
+    // Storage is blocked: the choice lasts for this visit only.
+  }
+});
+
 // Theme preview.
 const shot = document.getElementById('theme-shot');
 const themeButtons = document.querySelectorAll('[data-theme]');
