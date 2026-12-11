@@ -32,6 +32,8 @@ pub enum Action {
     TogglePause,
     OpenThemePicker,
     OpenHelp,
+    /// `.` or `F1`: the About popup.
+    OpenAbout,
     /// `!`: run the Update the Notice offers.
     Update,
     /// Enter: Process Details for the selected Process Group.
@@ -100,6 +102,7 @@ impl Input {
             KeyCode::Char('\\') => Action::OpenThemePicker,
             KeyCode::Char('|') => Action::TogglePause,
             KeyCode::Char('?') => Action::OpenHelp,
+            KeyCode::Char('.') | KeyCode::F(1) => Action::OpenAbout,
             KeyCode::Char('!') => Action::Update,
             KeyCode::Enter => Action::OpenDetails,
             KeyCode::Char(c) if c.is_alphanumeric() => Action::Find(c),
@@ -229,6 +232,8 @@ mod tests {
         assert_eq!(ch(&mut input, '\\'), vec![Action::OpenThemePicker]);
         assert_eq!(ch(&mut input, '|'), vec![Action::TogglePause]);
         assert_eq!(ch(&mut input, '?'), vec![Action::OpenHelp]);
+        assert_eq!(ch(&mut input, '.'), vec![Action::OpenAbout]);
+        assert_eq!(key(&mut input, KeyCode::F(1)), vec![Action::OpenAbout]);
         assert_eq!(key(&mut input, KeyCode::Enter), vec![Action::OpenDetails]);
     }
 

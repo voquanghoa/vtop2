@@ -140,6 +140,7 @@ check_updates = false
 | `-` / `+`           | Zoom the charts out / in                        |
 | `\`                 | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
 | `?`                 | Show every key                                  |
+| `.`, `F1`           | About vtop2: version, author, license, website (full screen list: `F1` only) |
 | `!`                 | Update, when the Footer offers a new version    |
 | `q`, `Esc`, `Ctrl+C` | Quit                                           |
 

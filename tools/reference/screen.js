@@ -240,12 +240,12 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
       'c': 'Sort by CPU',
       'm': 'Sort by Mem'`, `      '⌫⌫': 'Kill',
       '↑↓': 'Move',
-      '←→': 'Top/Bottom',
       '[': 'CPU',
       ']': 'Mem',
       '|': 'Pause',
       '\\\\': 'Theme',
-      '?': 'Help'`)
+      '?': 'Help',
+      '.': 'About'`)
   // Resizing: the Footer stays at the bottom, the load average centred, and
   // the new Process List keeps the selection.
   substitute('top: program.rows - 1,', "top: '100%-1',")

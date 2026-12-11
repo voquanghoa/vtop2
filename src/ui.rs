@@ -2,6 +2,7 @@
 //! built the way vtop's app.js built its blessed widgets: same geometry, same
 //! content, same drawing order.
 
+use crate::about;
 use crate::blessed::{Align, Attr, Element, Screen};
 use crate::chart::{self, History, ZoomLevel};
 use crate::colour::TermColour;
@@ -21,12 +22,12 @@ pub const PROJECT_URL: &str = "https://github.com/voquanghoa/vtop2";
 const FOOTER_KEYS: [(&str, &str); 8] = [
     ("⌫⌫", "Kill"),
     ("↑↓", "Move"),
-    ("←→", "Top/Bottom"),
     ("[", "CPU"),
     ("]", "Mem"),
     ("|", "Pause"),
     ("\\", "Theme"),
     ("?", "Help"),
+    (".", "About"),
 ];
 
 /// The Footer's key bindings while the Process List fills the screen.
@@ -78,6 +79,8 @@ pub struct ScreenModel<'a> {
     pub paused: bool,
     /// The help popup is open.
     pub help: bool,
+    /// The About popup is open.
+    pub about: bool,
     /// Process Details, while open.
     pub details: Option<DetailsView<'a>>,
     /// The Process List fills the screen, filtered by this search.
@@ -444,6 +447,9 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     if model.help {
         render_help(&mut screen, theme, cols, rows);
     }
+    if model.about {
+        render_about(&mut screen, theme, cols, rows);
+    }
     screen
 }
 
@@ -607,9 +613,40 @@ fn chip((key, action): (&str, &str)) -> String {
     format!("{{white-bg}}{{black-fg}} {key} {{/black-fg}}{{/white-bg}} {action}")
 }
 
-/// The help popup, on top of everything, in the Process List's colours.
+/// The help popup: every key and what it does.
 fn render_help(screen: &mut Screen, theme: &Theme, cols: u16, rows: u16) {
-    let (left, top, width, height) = help::area(cols, rows);
+    let lines: Vec<String> = help::LINES
+        .iter()
+        .map(|(keys, text)| {
+            format!(
+                "{{bold}}{keys:<width$}{{/bold}}{text}",
+                width = help::KEY_WIDTH
+            )
+        })
+        .collect();
+    render_text_popup(screen, theme, help::area(cols, rows), " Help ", &lines);
+}
+
+/// The About popup: what the running vtop2 is.
+fn render_about(screen: &mut Screen, theme: &Theme, cols: u16, rows: u16) {
+    render_text_popup(
+        screen,
+        theme,
+        about::area(cols, rows),
+        " About ",
+        &about::lines(),
+    );
+}
+
+/// A popup of text lines over a Close button, on top of everything, in the
+/// Process List's colours.
+fn render_text_popup(
+    screen: &mut Screen,
+    theme: &Theme,
+    (left, top, width, height): (i32, i32, i32, i32),
+    label: &str,
+    lines: &[String],
+) {
     let popup = Element {
         left,
         top,
@@ -620,7 +657,7 @@ fn render_help(screen: &mut Screen, theme: &Theme, cols: u16, rows: u16) {
         ..Element::default()
     };
     popup.render(screen);
-    for (row, (keys, text)) in help::LINES.iter().enumerate() {
+    for (row, line) in lines.iter().enumerate() {
         let y = top + 1 + row as i32;
         if y >= top + height - 1 {
             break;
@@ -631,10 +668,7 @@ fn render_help(screen: &mut Screen, theme: &Theme, cols: u16, rows: u16) {
             width: width - 4,
             height: 1,
             style: Attr::fg(theme.table),
-            content: format!(
-                "{{bold}}{keys:<width$}{{/bold}}{text}",
-                width = help::KEY_WIDTH
-            ),
+            content: line.clone(),
             ..Element::default()
         }
         .render(screen);
@@ -653,7 +687,7 @@ fn render_help(screen: &mut Screen, theme: &Theme, cols: u16, rows: u16) {
         }
         .render(screen);
     }
-    popup.label(" Help ").render(screen);
+    popup.label(label).render(screen);
 }
 
 /// The Theme Picker, on top of everything, in the theme it previews: the
