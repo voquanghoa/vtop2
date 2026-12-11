@@ -12,7 +12,7 @@ keywords = ["top", "monitor", "tui", "cpu", "process"]
 categories = ["command-line-utilities"]
 # The fixture generators are only for regenerating tests/fixtures. The release
 # configuration (dist, cargo-about) is only for the release workflow.
-exclude = [".github/", "tools/", "dist-workspace.toml", "about.toml", "about.hbs", "deny.toml", "install.sh"]
+exclude = [".github/", "tools/", "website/", "dist-workspace.toml", "about.toml", "about.hbs", "deny.toml", "install.sh"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
