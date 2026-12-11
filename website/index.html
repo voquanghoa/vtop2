@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>vtop2 — A graphical activity monitor for your terminal</title>
+  <meta name="description" content="vtop2 shows CPU and memory charts and your processes in the terminal. Written in Rust, for macOS and Linux.">
+  <link rel="canonical" href="https://vtop2.teknova.com.vn/">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://vtop2.teknova.com.vn/">
+  <meta property="og:title" content="vtop2 — A graphical activity monitor for your terminal">
+  <meta property="og:description" content="CPU and memory charts and your processes, in the terminal. For macOS and Linux.">
+  <meta property="og:image" content="https://vtop2.teknova.com.vn/assets/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="logo" href="#">vtop2</a>
+      <nav>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#themes">Themes</a>
+        <a href="https://github.com/voquanghoa/vtop2">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero container">
+      <h1>A graphical activity monitor <br>for your terminal</h1>
+      <p class="lead">See CPU usage, memory usage and your busiest processes at a glance. vtop2 is fast, free and written in Rust.</p>
+      <div class="actions">
+        <a class="button primary" href="#install">Install vtop2</a>
+        <a class="button" href="https://github.com/voquanghoa/vtop2">View on GitHub</a>
+      </div>
+      <p class="meta">macOS &amp; Linux · MIT License</p>
+      <figure class="window">
+        <img src="assets/demo.gif" width="1220" height="832"
+             alt="vtop2 showing CPU and memory charts and the process list, then switching colour themes">
+      </figure>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <h2>Everything you need, on one screen</h2>
+        <div class="grid">
+          <article>
+            <h3>Live charts</h3>
+            <p>CPU and memory history drawn with Braille dots. Zoom in for detail or out for the trend.</p>
+          </article>
+          <article>
+            <h3>Grouped processes</h3>
+            <p>Processes with the same name share one row, so you see what each app really uses. Sort by any column.</p>
+          </article>
+          <article>
+            <h3>Find and search</h3>
+            <p>Type a letter to jump to a process. In full screen, fuzzy search narrows the list as you type.</p>
+          </article>
+          <article>
+            <h3>Stop a runaway app</h3>
+            <p>Press <kbd>⌫</kbd> twice to kill every process in the selected group.</p>
+          </article>
+          <article>
+            <h3>29 colour themes</h3>
+            <p>Preview each theme live, keep the one you like, and vtop2 remembers it.</p>
+          </article>
+          <article>
+            <h3>Keyboard and mouse</h3>
+            <p>Use simple keys, or click and scroll. Press <kbd>?</kbd> at any time to see every shortcut.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="alt">
+      <div class="container narrow">
+        <h2>Install</h2>
+        <p class="section-lead">One command in your terminal.</p>
+
+        <h3>macOS</h3>
+        <p>Install with <a href="https://brew.sh">Homebrew</a>:</p>
+        <div class="command">
+          <pre><code>brew install voquanghoa/tap/vtop2</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+
+        <h3>Linux <span class="tag">x86_64 · aarch64</span></h3>
+        <p>Run the install script. It checks the download and installs into <code>~/.local/bin</code>, without <code>sudo</code>.</p>
+        <div class="command">
+          <pre><code>curl -LsSf https://raw.githubusercontent.com/voquanghoa/vtop2/main/install.sh | sh</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <p class="note">Requires <code>curl</code>, <code>tar</code> and <code>xz</code>. Homebrew on Linux works too.</p>
+
+        <h3>Run it</h3>
+        <div class="command">
+          <pre><code>vtop2</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+        <p class="note">Press <kbd>q</kbd> to quit. When a new version is available, vtop2 tells you at the bottom of the screen.</p>
+      </div>
+    </section>
+
+    <section id="shortcuts">
+      <div class="container narrow">
+        <h2>Basic shortcuts</h2>
+        <table>
+          <tbody>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Move through the process list</td></tr>
+            <tr><td><kbd>Enter</kbd></td><td>Show process details</td></tr>
+            <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Sort by CPU or memory</td></tr>
+            <tr><td><kbd>⌫</kbd> <kbd>⌫</kbd></td><td>Kill the selected process group</td></tr>
+            <tr><td><kbd>|</kbd></td><td>Pause or resume the list</td></tr>
+            <tr><td><kbd>-</kbd> <kbd>+</kbd></td><td>Zoom the charts</td></tr>
+            <tr><td><kbd>\</kbd></td><td>Choose a theme</td></tr>
+            <tr><td><kbd>?</kbd></td><td>Show all shortcuts</td></tr>
+            <tr><td><kbd>.</kbd></td><td>About vtop2</td></tr>
+            <tr><td><kbd>q</kbd></td><td>Quit</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="themes" class="alt">
+      <div class="container">
+        <h2>Make it yours</h2>
+        <p class="section-lead">Here are 12 of the 29 themes. Press <kbd>\</kbd> in vtop2 to try them all.</p>
+        <div class="theme-list" role="group" aria-label="Theme preview">
+          <button type="button" data-theme="parallax" aria-pressed="true">parallax</button>
+          <button type="button" data-theme="acid" aria-pressed="false">acid</button>
+          <button type="button" data-theme="becca" aria-pressed="false">becca</button>
+          <button type="button" data-theme="brew" aria-pressed="false">brew</button>
+          <button type="button" data-theme="certs" aria-pressed="false">certs</button>
+          <button type="button" data-theme="dark" aria-pressed="false">dark</button>
+          <button type="button" data-theme="gooey" aria-pressed="false">gooey</button>
+          <button type="button" data-theme="gruvbox" aria-pressed="false">gruvbox</button>
+          <button type="button" data-theme="monokai" aria-pressed="false">monokai</button>
+          <button type="button" data-theme="nord" aria-pressed="false">nord</button>
+          <button type="button" data-theme="seti" aria-pressed="false">seti</button>
+          <button type="button" data-theme="wizard" aria-pressed="false">wizard</button>
+        </div>
+        <figure class="window">
+          <img id="theme-shot" src="assets/themes/parallax.png" width="960" height="612" loading="lazy"
+               alt="vtop2 with the parallax theme">
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>vtop2 is inspired by <a href="https://github.com/MrRio/vtop">vtop</a> by James Hall. It is an independent project, not affiliated with the original authors.</p>
+      <p>MIT License © 2026 Võ Quang Hoà · <a href="https://github.com/voquanghoa/vtop2">GitHub</a> · <a href="https://github.com/voquanghoa/vtop2/releases">Releases</a></p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
