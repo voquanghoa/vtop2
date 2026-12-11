@@ -36,6 +36,10 @@ _Avoid_: skin, colour scheme
 A popup for switching to another bundled Theme while vtop2 runs, showing each one on the whole screen before it is kept or cancelled.
 _Avoid_: theme menu, theme switcher
 
+**About**:
+A popup saying what the running vtop2 is: its version, description, author, license and website.
+_Avoid_: info, splash screen, version dialog
+
 ### Measurement
 
 **Sample**:

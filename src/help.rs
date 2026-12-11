@@ -1,7 +1,7 @@
 //! The help popup (`?`): every key, in one centred box. Not in vtop.
 
 /// (keys, what they do), top to bottom.
-pub const LINES: [(&str, &str); 14] = [
+pub const LINES: [(&str, &str); 15] = [
     ("↑ ↓", "Move"),
     ("← → Home End", "Jump to the top / bottom"),
     ("PgUp PgDn", "Page up / down"),
@@ -15,6 +15,7 @@ pub const LINES: [(&str, &str); 14] = [
     ("- +", "Zoom the charts out / in"),
     ("\\", "Choose a theme"),
     ("?", "This help"),
+    (". F1", "About vtop2"),
     ("q Esc", "Quit"),
 ];
 
@@ -52,7 +53,7 @@ mod tests {
 
     #[test]
     fn centred_and_clipped() {
-        assert_eq!(area(80, 24), (13, 3, 54, 18));
+        assert_eq!(area(80, 24), (13, 2, 54, 19));
         assert_eq!(area(40, 10), (0, 0, 40, 10));
     }
 }

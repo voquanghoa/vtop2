@@ -45,6 +45,8 @@ pub struct Dashboard {
     picker: Option<ThemePicker>,
     /// The help popup is open.
     help: bool,
+    /// The About popup is open.
+    about: bool,
     /// Process Details, while open: the group's name and the first process
     /// row shown. Looked up by name on each draw, so it stays live.
     details: Option<(String, usize)>,
@@ -95,6 +97,7 @@ impl Dashboard {
             theme_index,
             picker: None,
             help: false,
+            about: false,
             details: None,
             sort: SortOrder::default(),
             paused: false,
@@ -306,7 +309,15 @@ impl Dashboard {
 
     pub fn handle_event(&mut self, event: Event) -> Vec<Effect> {
         if self.help {
-            return self.help_event(event);
+            let (close, effects) = self.text_popup_event(event, &[KeyCode::Char('?')]);
+            self.help = !close;
+            return effects;
+        }
+        if self.about {
+            let (close, effects) =
+                self.text_popup_event(event, &[KeyCode::Char('.'), KeyCode::F(1)]);
+            self.about = !close;
+            return effects;
         }
         if self.details.is_some() {
             return self.details_event(event);
@@ -445,10 +456,10 @@ impl Dashboard {
         }
     }
 
-    /// The help popup closes on Esc, `?`, `q`, Enter or a click, and takes
-    /// every other key.
-    fn help_event(&mut self, event: Event) -> Vec<Effect> {
-        match event {
+    /// Help and About close on Esc, Enter, `q`, the keys that open them or
+    /// a click, and take every other key. Returns whether to close.
+    fn text_popup_event(&mut self, event: Event, openers: &[KeyCode]) -> (bool, Vec<Effect>) {
+        let close = match event {
             Event::Key(KeyEvent {
                 code,
                 modifiers,
@@ -456,25 +467,22 @@ impl Dashboard {
                 ..
             }) => match code {
                 KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
-                    return vec![Effect::Quit];
+                    return (false, vec![Effect::Quit]);
                 }
-                KeyCode::Esc | KeyCode::Enter | KeyCode::Char('?' | 'q' | 'Q') => {
-                    self.help = false;
-                }
-                _ => {}
+                KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'Q') => true,
+                _ => openers.contains(&code),
             },
-            Event::Mouse(mouse)
-                if self.mouse && mouse.kind == MouseEventKind::Up(MouseButton::Left) =>
-            {
-                self.help = false;
+            Event::Mouse(mouse) => {
+                self.mouse && mouse.kind == MouseEventKind::Up(MouseButton::Left)
             }
             Event::Resize(width, height) => {
                 self.size = (width, height);
                 self.list.resize(self.visible_rows());
+                false
             }
-            _ => {}
-        }
-        Vec::new()
+            _ => false,
+        };
+        (close, Vec::new())
     }
 
     /// While the Theme Picker is open it takes every key and click: nothing
@@ -574,6 +582,7 @@ impl Dashboard {
             Action::Find(c) => self.find(c),
             Action::TogglePause => self.paused = !self.paused,
             Action::OpenHelp => self.help = true,
+            Action::OpenAbout => self.about = true,
             Action::Update => {
                 return self
                     .notice
@@ -625,6 +634,7 @@ impl Dashboard {
             sort: self.sort,
             paused: self.paused,
             help: self.help,
+            about: self.about,
             full_screen: self.full_screen.then(|| SearchView {
                 query: &self.query,
                 shown: self.groups.len(),
@@ -1059,20 +1069,25 @@ mod tests {
         press(&mut dashboard, KeyCode::Char('?'));
         let text = screen_text(&dashboard, 80, 24);
         let cells = |y: usize| text[y].chars().skip(13).take(54).collect::<String>();
-        assert!(cells(3).starts_with("┌─ Help ─"), "{}", cells(3));
+        assert!(cells(2).starts_with("┌─ Help ─"), "{}", cells(2));
         assert_eq!(
-            cells(4),
+            cells(3),
             format!("│ ↑ ↓             Move{}│", " ".repeat(31))
         );
         assert!(
-            cells(15).contains("\\               Choose a theme"),
+            cells(14).contains("\\               Choose a theme"),
             "{}",
-            cells(15)
+            cells(14)
         );
         assert!(
-            cells(10).contains("Enter           Process details"),
+            cells(9).contains("Enter           Process details"),
             "{}",
-            cells(10)
+            cells(9)
+        );
+        assert!(
+            cells(16).contains(". F1            About vtop2"),
+            "{}",
+            cells(16)
         );
         assert!(cells(19).contains(" Esc  Close"), "{}", cells(19));
         assert!(!text.iter().any(|line| line.contains("Click a header")));
@@ -1093,6 +1108,61 @@ mod tests {
             press(&mut dashboard, close);
             assert!(!dashboard.help, "{close:?} closes help");
         }
+    }
+
+    #[test]
+    fn about_takes_every_key_until_closed() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        dashboard.tick(None, None, Some(&listed(&["a", "b"])));
+        press(&mut dashboard, KeyCode::F(1));
+        let text = screen_text(&dashboard, 80, 24).join("\n");
+        for expected in [
+            "┌─ About ─",
+            concat!("vtop2 ", env!("CARGO_PKG_VERSION")),
+            "Author    Võ Quang Hoà",
+            "License   MIT",
+            "Website   github.com/voquanghoa/vtop2",
+            " Esc  Close",
+        ] {
+            assert!(text.contains(expected), "{expected:?} in\n{text}");
+        }
+        // Keys don't leak: ↓ doesn't move, ⌫⌫ doesn't kill, ? opens nothing.
+        for code in [
+            KeyCode::Down,
+            KeyCode::Backspace,
+            KeyCode::Backspace,
+            KeyCode::Char('?'),
+        ] {
+            assert_eq!(press(&mut dashboard, code), vec![]);
+        }
+        assert!(dashboard.about && !dashboard.help);
+        assert_eq!(dashboard.list.selected(), 0);
+        for close in [
+            KeyCode::Esc,
+            KeyCode::Enter,
+            KeyCode::Char('q'),
+            KeyCode::Char('.'),
+            KeyCode::F(1),
+        ] {
+            dashboard.about = true;
+            assert_eq!(press(&mut dashboard, close), vec![]);
+            assert!(!dashboard.about, "{close:?} closes About");
+        }
+        // Neither key does anything while another popup is open.
+        press(&mut dashboard, KeyCode::Char('?'));
+        for code in [KeyCode::F(1), KeyCode::Char('.')] {
+            press(&mut dashboard, code);
+            assert!(dashboard.help && !dashboard.about, "{code:?}");
+        }
+        press(&mut dashboard, KeyCode::Esc);
+        // In the full screen Process List `.` is typed into the search, and
+        // F1 shows About.
+        dashboard.toggle_full_screen();
+        press(&mut dashboard, KeyCode::Char('.'));
+        assert!(!dashboard.about);
+        assert_eq!(dashboard.query, ".");
+        press(&mut dashboard, KeyCode::F(1));
+        assert!(dashboard.about);
     }
 
     /// A group of `n` processes with PIDs 100, 101, …
