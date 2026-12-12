@@ -10,6 +10,8 @@
 
 A graphical activity monitor for the command line, written in Rust.
 
+**Website: <https://vtop2.teknova.com.vn>**
+
 ![vtop2 showing CPU and memory charts and the process list, then switching colour themes](docs/demo.gif)
 
 > **vtop2 is inspired by [vtop](https://github.com/MrRio/vtop) by James Hall.**
