@@ -1,0 +1,33 @@
+# vtop2 is an open-source project. Search engines and AI crawlers may read everything.
+User-agent: *
+Allow: /
+
+# AI crawlers and assistants, listed so the policy is explicit.
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://vtop2.teknova.com.vn/sitemap.xml
