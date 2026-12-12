@@ -1,0 +1,30 @@
+# Publishes the crate to crates.io. release.yml calls this file as one of dist's
+# custom publish jobs (publish-jobs in dist-workspace.toml), after the GitHub
+# Release exists. It needs the CARGO_REGISTRY_TOKEN secret: a crates.io token
+# with only the publish-update scope, limited to the vtop2 crate.
+name: Publish to crates.io
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: The dist plan of the release, as JSON.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      # The tag that started the release: its Cargo.toml version is the one published.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

@@ -9,12 +9,14 @@ decisions are in [ADR 0010](adr/0010-release-with-dist-and-own-homebrew-tap.md).
 A release starts when you push a tag `vX.Y.Z` that matches `version` in
 `Cargo.toml`. The tag starts `.github/workflows/release.yml`. [dist](https://github.com/axodotdev/cargo-dist)
 generates this file from `dist-workspace.toml`. Do not edit it by hand: change
-the configuration, then run `dist generate`. There are two exceptions, both in
+the configuration, then run `dist generate`. There are three exceptions. Two are in
 the `publish-homebrew-formula` job. The author of the commits in the tap
 (`GITHUB_USER` and `GITHUB_EMAIL`) is the maintainer, not dist's bot. And
 before `brew style`, `.github/scripts/tidy-formula.py` fixes what it would
 report in dist's formula (a `vtop2-source` checkout step fetches the script).
-`dist generate` removes both, so set them again after it. The workflow runs on
+The third is the `custom-publish-crates` job: dist writes a wrong `uses:` path
+for it and grants it permissions it does not need. `dist generate` removes all
+three, so set them again after it. The workflow runs on
 GitHub-hosted runners and does these steps:
 
 1. It builds `vtop2` for macOS (Apple Silicon and Intel) and Linux (ARM64 and
@@ -26,6 +28,13 @@ GitHub-hosted runners and does these steps:
    `THIRD-PARTY-LICENSES`, and publishes them on GitHub Releases.
 4. It pushes the Homebrew formula to `voquanghoa/homebrew-tap`, with the
    `HOMEBREW_TAP_TOKEN` secret.
+5. It publishes the crate to crates.io with `cargo publish`, in
+   `.github/workflows/publish-crates.yml`. dist calls this file as a custom
+   publish job (`publish-jobs` in `dist-workspace.toml`). It reads the
+   `CARGO_REGISTRY_TOKEN` secret: a crates.io token with only the
+   `publish-update` scope, limited to the `vtop2` crate. A crates.io version
+   can be yanked but never deleted or replaced, so check the version in
+   `Cargo.toml` before you push the tag.
 
 Users then run `brew install voquanghoa/tap/vtop2` (macOS and Linux), or the
 Linux script `install.sh` in the repository root. The script downloads
@@ -125,10 +134,9 @@ about a copy downloaded with a browser. Homebrew installs never needed it.
 
 ## Not done yet
 
-- [ ] Publishing to crates.io from the release workflow. Version 0.1.7 was
-      published by hand with `cargo publish` on 2026-12-12. Until the workflow
-      does it, run `cargo publish` after each tag. A crates.io version can be
-      yanked but never deleted or replaced.
+- [ ] The first release that publishes to crates.io from the workflow.
+      Version 0.1.7 was published by hand with `cargo publish` on 2026-12-12.
+      Set the `CARGO_REGISTRY_TOKEN` secret before the next tag.
 
 ## Before 1.0.0
 
