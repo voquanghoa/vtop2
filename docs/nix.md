@@ -28,8 +28,15 @@ Supported systems: `x86_64-linux`, `aarch64-linux` and `aarch64-darwin`.
 `x86_64-darwin` (Intel Macs) is not supported: `nixos-unstable` dropped it. On
 an Intel Mac, install with Homebrew or `cargo install vtop2`.
 
-A copy from Nix does not update itself. vtop2 treats it as a manual install and
-only shows the address of the newest release.
+A copy from Nix does not update itself. When a newer release exists, vtop2
+shows the Update Notice, and after you quit it prints the Nix commands:
+
+```sh
+nix profile upgrade --refresh vtop2          # installed with nix profile
+nix run --refresh github:voquanghoa/vtop2   # run without installing
+```
+
+`--refresh` is there because Nix remembers where `main` points for an hour.
 
 ## Troubleshooting
 

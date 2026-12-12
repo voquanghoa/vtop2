@@ -106,7 +106,9 @@ fn after_the_screen(
             return Err(update::restart(method));
         }
         Exit::Quit if cli.quit_after > 0 || !update::interactive() => {}
-        Exit::Quit if !method.can_update() => println!("{}", update::manual_message(version)),
+        Exit::Quit if !method.can_update() => {
+            println!("{}", update::manual_message(method, version))
+        }
         Exit::Quit => {
             let mut state = State::load(state_path);
             if state.should_ask(version, update::now()) {
