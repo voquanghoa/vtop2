@@ -80,7 +80,7 @@
       {
         "@type": "Question",
         "name": "How do I install vtop2?",
-        "acceptedAnswer": { "@type": "Answer", "text": "On macOS, run brew install voquanghoa/tap/vtop2. On Linux, run the install script from the Install section. Then run vtop2." }
+        "acceptedAnswer": { "@type": "Answer", "text": "On macOS, run brew install voquanghoa/tap/vtop2. On Linux, run the install script from the Install section. With Rust 1.95 or later, run cargo install vtop2. Then run vtop2." }
       },
       {
         "@type": "Question",
@@ -193,6 +193,13 @@
         </div>
         <p class="note">Requires <code>curl</code>, <code>tar</code> and <code>xz</code>. Homebrew on Linux works too.</p>
 
+        <h3>Cargo <span class="tag">any platform with Rust</span></h3>
+        <p>Install from <a href="https://crates.io/crates/vtop2">crates.io</a>. It needs Rust 1.95 or later. This copy does not update itself: run the command again to upgrade.</p>
+        <div class="command">
+          <pre><code>cargo install vtop2</code></pre>
+          <button type="button" class="copy">Copy</button>
+        </div>
+
         <h3>Run it</h3>
         <div class="command">
           <pre><code>vtop2</code></pre>
@@ -258,7 +265,7 @@
         <p>vtop2 runs on macOS and on Linux (x86_64 and aarch64).</p>
 
         <h3>How do I install vtop2?</h3>
-        <p>On macOS, run <code>brew install voquanghoa/tap/vtop2</code>. On Linux, run the install script from the Install section. Then run <code>vtop2</code>.</p>
+        <p>On macOS, run <code>brew install voquanghoa/tap/vtop2</code>. On Linux, run the install script from the Install section. With Rust 1.95 or later, run <code>cargo install vtop2</code>. Then run <code>vtop2</code>.</p>
 
         <h3>How do I stop a process in vtop2?</h3>
         <p>Select a process group and press <kbd>⌫</kbd> twice. vtop2 then kills every process in that group.</p>
@@ -275,7 +282,7 @@
   <footer>
     <div class="container">
       <p>vtop2 is inspired by <a href="https://github.com/MrRio/vtop">vtop</a> by James Hall. It is an independent project, not affiliated with the original authors.</p>
-      <p>Listed on <a href="https://buildinpublic.com/x/voquanghoa/vtop2">Build in Public</a> · <a href="https://builderswave.com/product/vtop2">BuildersWave</a></p>
+      <p>Listed on <a href="https://buildinpublic.com/x/voquanghoa/vtop2">Build in Public</a> · <a href="https://builderswave.com/product/vtop2">BuildersWave</a> · <a href="https://crates.io/crates/vtop2">crates.io</a></p>
       <p>MIT License © 2026 Võ Quang Hoà · <a href="https://github.com/voquanghoa/vtop2">GitHub</a> · <a href="https://github.com/voquanghoa/vtop2/releases">Releases</a> · <a href="llms.txt">llms.txt</a></p>
     </div>
   </footer>

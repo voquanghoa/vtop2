@@ -18,6 +18,7 @@ vtop2 is a ground-up Rust rewrite of vtop, a Node.js tool by James Hall that has
 
 - macOS (Homebrew): `brew install voquanghoa/tap/vtop2`
 - Linux: `curl -LsSf https://raw.githubusercontent.com/voquanghoa/vtop2/main/install.sh | sh`. The script checks the download checksum and installs into `~/.local/bin` without `sudo`. It needs `curl`, `tar` and `xz`.
+- Cargo (Rust 1.95 or later): `cargo install vtop2`. This copy does not update itself.
 - Run it with: `vtop2`
 
 ## Links

@@ -125,9 +125,10 @@ about a copy downloaded with a browser. Homebrew installs never needed it.
 
 ## Not done yet
 
-- [ ] Publishing to crates.io, after 1.0.0 (the name `vtop2` was free on
-      2026-12-09). A crates.io version can be yanked but never deleted or
-      replaced.
+- [ ] Publishing to crates.io from the release workflow. Version 0.1.7 was
+      published by hand with `cargo publish` on 2026-12-12. Until the workflow
+      does it, run `cargo publish` after each tag. A crates.io version can be
+      yanked but never deleted or replaced.
 
 ## Before 1.0.0
 
