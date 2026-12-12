@@ -33,6 +33,10 @@ pub enum InstallMethod {
     Homebrew { prefix: PathBuf },
     /// By install.sh, into its default directory on Linux.
     Script { dir: PathBuf },
+    /// In the Nix store. Nix updates it, but vtop2 cannot tell which Nix
+    /// command (`nix run`, `nix profile`) the user used, so it only says
+    /// what to run.
+    Nix,
     /// Built from source or copied by hand: vtop2 cannot update it.
     Manual,
 }
@@ -45,6 +49,9 @@ impl InstallMethod {
             return InstallMethod::Homebrew {
                 prefix: PathBuf::from(prefix),
             };
+        }
+        if exe.starts_with("/nix/store") {
+            return InstallMethod::Nix;
         }
         match (exe.parent(), home) {
             (Some(dir), Some(home)) if linux && dir == home.join(".local/bin") => {
@@ -65,7 +72,10 @@ impl InstallMethod {
     }
 
     pub fn can_update(&self) -> bool {
-        *self != InstallMethod::Manual
+        matches!(
+            self,
+            InstallMethod::Homebrew { .. } | InstallMethod::Script { .. }
+        )
     }
 
     /// The shell command that updates this copy, as shown to the user.
@@ -77,7 +87,7 @@ impl InstallMethod {
                 Some("brew update; brew upgrade voquanghoa/tap/vtop2".to_owned())
             }
             InstallMethod::Script { .. } => Some(format!("curl -LsSf {INSTALL_SCRIPT} | sh")),
-            InstallMethod::Manual => None,
+            InstallMethod::Nix | InstallMethod::Manual => None,
         }
     }
 
@@ -87,7 +97,7 @@ impl InstallMethod {
         match self {
             InstallMethod::Homebrew { prefix } => Some(prefix.join("bin/vtop2")),
             InstallMethod::Script { dir } => Some(dir.join("vtop2")),
-            InstallMethod::Manual => None,
+            InstallMethod::Nix | InstallMethod::Manual => None,
         }
     }
 }
@@ -281,15 +291,23 @@ pub fn prompt(version: &str, config: Option<&Path>) -> io::Result<Answer> {
 }
 
 /// What quitting says to someone vtop2 cannot update.
-pub fn manual_message(version: &str) -> String {
-    format!("vtop2 {version} is available (you have {CURRENT}): {LATEST_URL}")
+pub fn manual_message(method: &InstallMethod, version: &str) -> String {
+    match method {
+        // `--refresh`: Nix remembers where a branch points for an hour.
+        InstallMethod::Nix => format!(
+            "vtop2 {version} is available (you have {CURRENT}). Update it with Nix:\n  \
+             nix profile upgrade --refresh vtop2          (installed with nix profile)\n  \
+             nix run --refresh github:voquanghoa/vtop2   (run without installing)"
+        ),
+        _ => format!("vtop2 {version} is available (you have {CURRENT}): {LATEST_URL}"),
+    }
 }
 
 /// Runs the Update, showing the installer's own output. On failure it says
 /// what to run by hand and returns `false`.
 pub fn run(method: &InstallMethod, version: &str) -> bool {
     let (Some(command), Some(binary)) = (method.command(), method.installed_binary()) else {
-        println!("{}", manual_message(version));
+        println!("{}", manual_message(method, version));
         return false;
     };
     println!("Updating vtop2 to {version}:\n  {command}\n");
@@ -396,6 +414,28 @@ mod tests {
             detect("/home/me/code/vtop2/target/release/vtop2", true),
             InstallMethod::Manual
         );
+        // Nix keeps every package in its store, on Linux and on macOS.
+        for linux in [true, false] {
+            assert_eq!(
+                detect("/nix/store/abc123-vtop2-0.1.8/bin/vtop2", linux),
+                InstallMethod::Nix
+            );
+        }
+        // Only the store directory itself counts, not a name that begins like it.
+        assert_eq!(detect("/nix/storefront/vtop2", true), InstallMethod::Manual);
+    }
+
+    #[test]
+    fn a_nix_copy_is_told_the_nix_commands_not_updated() {
+        assert!(!InstallMethod::Nix.can_update());
+        assert_eq!(InstallMethod::Nix.command(), None);
+        assert_eq!(InstallMethod::Nix.installed_binary(), None);
+        let message = manual_message(&InstallMethod::Nix, "0.2.0");
+        assert!(message.contains("nix profile upgrade --refresh vtop2"));
+        assert!(message.contains("nix run --refresh github:voquanghoa/vtop2"));
+        assert!(!message.contains(LATEST_URL));
+        // Any other copy that cannot be updated gets the Release's address.
+        assert!(manual_message(&InstallMethod::Manual, "0.2.0").contains(LATEST_URL));
     }
 
     #[test]

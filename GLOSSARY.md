@@ -92,6 +92,10 @@ _Avoid_: auto-update (nothing is installed without the user's consent)
 The highlighted message that takes the project URL's place in the Footer when a newer Release exists.
 _Avoid_: banner, popup, notification
 
+**Install Method**:
+How a copy of vtop2 got onto the machine: Homebrew, `install.sh`, Nix, or by hand. It decides whether vtop2 can run the Update or can only tell the user what to run.
+_Avoid_: install source
+
 **Update Prompt**:
 The question asked in the terminal after the user quits, offering to update, to be asked later, or to skip that Release.
 _Avoid_: update dialog
