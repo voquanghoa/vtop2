@@ -39,9 +39,9 @@
               ];
             };
             cargoLock.lockFile = ./Cargo.lock;
-            # CI runs the tests. Some of them read the live process table,
-            # which the build sandbox can hide.
-            doCheck = false;
+            # The 116 tests run in the build sandbox. They passed on Linux
+            # (aarch64 and x86_64); the Nix workflow checks macOS.
+            doCheck = true;
             meta = {
               description = "Graphical activity monitor for the terminal, inspired by vtop";
               homepage = "https://vtop2.teknova.com.vn/";
