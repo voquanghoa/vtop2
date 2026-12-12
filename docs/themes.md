@@ -26,51 +26,51 @@ the header is replaced with `localhost`.
 
 ## acid
 
-![The acid theme](themes/acid.png)
+![The acid theme](https://vtop2.teknova.com.vn/assets/themes/acid.png)
 
 ## becca
 
-![The becca theme](themes/becca.png)
+![The becca theme](https://vtop2.teknova.com.vn/assets/themes/becca.png)
 
 ## brew
 
-![The brew theme](themes/brew.png)
+![The brew theme](https://vtop2.teknova.com.vn/assets/themes/brew.png)
 
 ## certs
 
-![The certs theme](themes/certs.png)
+![The certs theme](https://vtop2.teknova.com.vn/assets/themes/certs.png)
 
 ## dark
 
-![The dark theme](themes/dark.png)
+![The dark theme](https://vtop2.teknova.com.vn/assets/themes/dark.png)
 
 ## gooey
 
-![The gooey theme](themes/gooey.png)
+![The gooey theme](https://vtop2.teknova.com.vn/assets/themes/gooey.png)
 
 ## gruvbox
 
-![The gruvbox theme](themes/gruvbox.png)
+![The gruvbox theme](https://vtop2.teknova.com.vn/assets/themes/gruvbox.png)
 
 ## monokai
 
-![The monokai theme](themes/monokai.png)
+![The monokai theme](https://vtop2.teknova.com.vn/assets/themes/monokai.png)
 
 ## nord
 
-![The nord theme](themes/nord.png)
+![The nord theme](https://vtop2.teknova.com.vn/assets/themes/nord.png)
 
 ## parallax
 
-![The parallax theme](themes/parallax.png)
+![The parallax theme](https://vtop2.teknova.com.vn/assets/themes/parallax.png)
 
 ## seti
 
-![The seti theme](themes/seti.png)
+![The seti theme](https://vtop2.teknova.com.vn/assets/themes/seti.png)
 
 ## wizard
 
-![The wizard theme](themes/wizard.png)
+![The wizard theme](https://vtop2.teknova.com.vn/assets/themes/wizard.png)
 
 ## vtop2's own themes
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="website/assets/logo.svg" alt="vtop2 logo" width="96" height="96">
+  <img src="https://vtop2.teknova.com.vn/assets/logo.svg" alt="vtop2 logo" width="96" height="96">
 </p>
 
 # vtop2
@@ -12,7 +12,7 @@ A graphical activity monitor for the command line, written in Rust.
 
 **Website: <https://vtop2.teknova.com.vn>**
 
-![vtop2 showing CPU and memory charts and the process list, then switching colour themes](docs/demo.gif)
+![vtop2 showing CPU and memory charts and the process list, then switching colour themes](https://vtop2.teknova.com.vn/assets/demo.gif)
 
 > **vtop2 is inspired by [vtop](https://github.com/MrRio/vtop) by James Hall.**
 > vtop was a much-loved Node.js tool, but it has not been maintained since 2018.
@@ -78,6 +78,15 @@ vtop2
 Press `q` to quit.
 
 ### Other ways
+
+With a Rust toolchain (1.95 or later), install from [crates.io](https://crates.io/crates/vtop2):
+
+```sh
+cargo install vtop2
+```
+
+A copy installed this way does not update itself: vtop2 only shows the address
+of the newest release. To upgrade, run `cargo install vtop2` again.
 
 Every release has archives for macOS and Linux, with checksums, on the
 [Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS
