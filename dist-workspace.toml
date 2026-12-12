@@ -21,7 +21,7 @@ targets = [
 # release workflow, with the HOMEBREW_TAP_TOKEN secret.
 installers = ["homebrew"]
 tap = "voquanghoa/homebrew-tap"
-publish-jobs = ["homebrew"]
+publish-jobs = ["homebrew", "./publish-crates"]
 # Every archive carries NOTICE and THIRD-PARTY-LICENSES next to LICENSE.
 # The setup file below generates THIRD-PARTY-LICENSES (docs/releasing.md).
 include = ["NOTICE", "THIRD-PARTY-LICENSES"]
