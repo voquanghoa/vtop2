@@ -1,0 +1,69 @@
+{
+  description = "Graphical activity monitor for the terminal, inspired by vtop";
+
+  # nixpkgs ships a rustc newer than the rust-version in Cargo.toml, so the
+  # build needs no Rust overlay. If rust-version passes nixpkgs' rustc, the
+  # Nix workflow fails: run `nix flake update`.
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      # The platforms vtop2 supports: Linux and macOS (docs/adr/0003).
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f system nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = forAllSystems (
+        _system: pkgs:
+        let
+          vtop2 = pkgs.rustPlatform.buildRustPackage {
+            pname = "vtop2";
+            # The version and the dependencies come from Cargo.toml and
+            # Cargo.lock, so a release needs no change here.
+            version = (pkgs.lib.importTOML ./Cargo.toml).package.version;
+            src = pkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = pkgs.lib.fileset.unions [
+                ./Cargo.toml
+                ./Cargo.lock
+                ./src
+                ./tests
+                ./themes
+              ];
+            };
+            cargoLock.lockFile = ./Cargo.lock;
+            # CI runs the tests. Some of them read the live process table,
+            # which the build sandbox can hide.
+            doCheck = false;
+            meta = {
+              description = "Graphical activity monitor for the terminal, inspired by vtop";
+              homepage = "https://vtop2.teknova.com.vn/";
+              license = pkgs.lib.licenses.mit;
+              mainProgram = "vtop2";
+              platforms = pkgs.lib.platforms.linux ++ pkgs.lib.platforms.darwin;
+            };
+          };
+        in
+        {
+          inherit vtop2;
+          default = vtop2;
+        }
+      );
+
+      apps = forAllSystems (
+        system: pkgs: {
+          default = {
+            type = "app";
+            meta.description = "Run vtop2, a graphical activity monitor for the terminal";
+            program = pkgs.lib.getExe self.packages.${system}.default;
+          };
+        }
+      );
+    };
+}
