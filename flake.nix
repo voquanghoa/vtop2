@@ -9,11 +9,12 @@
   outputs =
     { self, nixpkgs }:
     let
-      # The platforms vtop2 supports: Linux and macOS (docs/adr/0003).
+      # Linux and macOS (docs/adr/0003). nixos-unstable has dropped
+      # x86_64-darwin (Intel Macs): evaluating it is an error, so it is not
+      # listed. Those Macs install with Homebrew or cargo.
       systems = [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f system nixpkgs.legacyPackages.${system});

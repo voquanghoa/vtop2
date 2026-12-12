@@ -28,13 +28,29 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+          # A GitHub-hosted Mac, never the project's self-hosted one (ci.yml).
+          - system: aarch64-darwin
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@v31
-      - run: nix flake check
+      # Evaluates every system in the flake, so an error in a system that
+      # this runner cannot build still fails here.
+      - run: nix flake check --all-systems --no-build
       - run: nix build --print-build-logs
       - run: ./result/bin/vtop2 --version
+      # The README command, from a clean store path.
+      - run: nix run . -- --version
