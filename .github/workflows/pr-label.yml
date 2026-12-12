@@ -10,7 +10,9 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
-permissions: {}
+# Read only: the job lists the labels of this pull request.
+permissions:
+  pull-requests: read
 
 jobs:
   label:
@@ -20,13 +22,26 @@ jobs:
     steps:
       - name: Check for a change label
         env:
-          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
         run: |
           set -euo pipefail
           allowed='["feature","enhancement","bug","dependencies","documentation","internal","website"]'
-          if jq -e --argjson allowed "$allowed" 'any(.[]; IN($allowed[]))' <<<"$LABELS" >/dev/null; then
-            echo "Labels: $(jq -r 'join(", ")' <<<"$LABELS")"
-          else
-            echo "::error::Add one of these labels: feature, enhancement, bug, dependencies (listed in the Changelog), documentation, internal or website (not listed)."
-            exit 1
-          fi
+          # `gh pr create --label` opens the pull request first and adds the
+          # label a moment later, so the `opened` event has no label yet.
+          # Read the labels from the API, and for `opened` wait a little for
+          # them. Every other event checks once.
+          attempts=1
+          if [ "$ACTION" = "opened" ]; then attempts=10; fi
+          for attempt in $(seq 1 "$attempts"); do
+            labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '[.[].name]')
+            if jq -e --argjson allowed "$allowed" 'any(.[]; IN($allowed[]))' <<<"$labels" >/dev/null; then
+              echo "Labels: $(jq -r 'join(", ")' <<<"$labels")"
+              exit 0
+            fi
+            if [ "$attempt" -lt "$attempts" ]; then sleep 3; fi
+          done
+          echo "::error::Add one of these labels: feature, enhancement, bug, dependencies (listed in the Changelog), documentation, internal or website (not listed)."
+          exit 1
