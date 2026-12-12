@@ -94,32 +94,8 @@ With [Nix](https://nixos.org) and flakes, run vtop2 without installing it:
 nix run github:voquanghoa/vtop2
 ```
 
-This builds the latest commit of `main`. To use a release, add its tag:
-`nix run github:voquanghoa/vtop2/v0.1.7`. To install it, run
-`nix profile install github:voquanghoa/vtop2`. The flake is
-[flake.nix](flake.nix).
-
-Nix keeps the `nix` command and flakes behind two experimental features. If
-Nix says `experimental Nix feature 'nix-command' is disabled`, turn both on
-once:
-
-```sh
-mkdir -p ~/.config/nix
-echo 'experimental-features = nix-command flakes' >> ~/.config/nix/nix.conf
-```
-
-On NixOS, set `nix.settings.experimental-features = [ "nix-command" "flakes" ];`
-in your configuration. For one command only, run
-`nix --extra-experimental-features 'nix-command flakes' run github:voquanghoa/vtop2`.
-
-If Nix says `getting status of "/nix/var/nix/daemon-socket/socket": Permission
-denied`, you installed Nix with Ubuntu's `nix-bin` package, which lets only the
-`nix-users` group use the Nix daemon. Add yourself to it and log in again:
-`sudo usermod -aG nix-users "$USER"`.
-
-The first run builds vtop2 from source. It downloads the Rust toolchain
-(several hundred MiB) and runs the tests, so it takes a few minutes. Later runs
-start at once.
+The first run builds vtop2 from source, so it takes a few minutes. If Nix
+reports an error, see [docs/nix.md](docs/nix.md).
 
 Every release has archives for macOS and Linux, with checksums, on the
 [Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS
