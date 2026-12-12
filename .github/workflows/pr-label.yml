@@ -23,10 +23,10 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
           set -euo pipefail
-          allowed='["feature","enhancement","bug","dependencies","documentation","internal"]'
+          allowed='["feature","enhancement","bug","dependencies","documentation","internal","website"]'
           if jq -e --argjson allowed "$allowed" 'any(.[]; IN($allowed[]))' <<<"$LABELS" >/dev/null; then
             echo "Labels: $(jq -r 'join(", ")' <<<"$LABELS")"
           else
-            echo "::error::Add one of these labels: feature, enhancement, bug, dependencies (listed in the Changelog), documentation or internal (not listed)."
+            echo "::error::Add one of these labels: feature, enhancement, bug, dependencies (listed in the Changelog), documentation, internal or website (not listed)."
             exit 1
           fi

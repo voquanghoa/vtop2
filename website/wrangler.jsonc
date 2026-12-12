@@ -1,0 +1,6 @@
+{
+  // Static site: Cloudflare serves every file in this folder.
+  "name": "vtop2",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./" }
+}

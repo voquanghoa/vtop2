@@ -60,6 +60,7 @@ The label picks the section:
 | `dependencies` | Dependencies | Dependabot adds it |
 | `documentation` | not listed | |
 | `internal` | not listed | CI, tooling, refactoring, version bumps |
+| `website` | not listed | Changes to `website/` only |
 
 A pull request with several of these labels is listed once, under the first
 section. Empty sections are left out. When nothing is listed, the Changelog
