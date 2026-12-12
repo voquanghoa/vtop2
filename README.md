@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="website/assets/logo.svg" alt="vtop2 logo" width="96" height="96">
+</p>
+
 # vtop2
 
 [![Security](https://github.com/voquanghoa/vtop2/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/voquanghoa/vtop2/actions/workflows/security.yml)
