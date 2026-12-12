@@ -94,10 +94,8 @@ With [Nix](https://nixos.org) and flakes, run vtop2 without installing it:
 nix run github:voquanghoa/vtop2
 ```
 
-This builds the latest commit of `main`. To use a release, add its tag:
-`nix run github:voquanghoa/vtop2/v0.1.7`. To install it, run
-`nix profile install github:voquanghoa/vtop2`. The flake is
-[flake.nix](flake.nix).
+The first run builds vtop2 from source, so it takes a few minutes. If Nix
+reports an error, see [docs/nix.md](docs/nix.md).
 
 Every release has archives for macOS and Linux, with checksums, on the
 [Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS

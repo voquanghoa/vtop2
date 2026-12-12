@@ -140,8 +140,10 @@ reads the version from `Cargo.toml` and the dependencies from `Cargo.lock`.
 (`.github/workflows/nix.yml`) builds the flake when a push changes it or the
 Rust sources. If that build fails because `rust-version` in `Cargo.toml` is
 newer than the `rustc` in the pinned nixpkgs, run `nix flake update` and
-commit `flake.lock`. To run Nix without installing it, use the `nixos/nix`
-container image.
+commit `flake.lock`. [nix.md](nix.md) is the page for users. To run Nix
+without installing it, use the `nixos/nix` container image. That image enables neither `nix-command` nor `flakes`:
+pass `--extra-experimental-features 'nix-command flakes'` to every `nix`
+command, or the test hides the error a new user sees.
 
 ## Not done yet
 
