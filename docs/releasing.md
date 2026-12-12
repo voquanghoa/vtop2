@@ -35,6 +35,8 @@ GitHub-hosted runners and does these steps:
    `publish-update` scope, limited to the `vtop2` crate. A crates.io version
    can be yanked but never deleted or replaced, so check the version in
    `Cargo.toml` before you push the tag.
+   Version 0.1.7 was published by hand on 2026-12-12; 0.1.8 was the first
+   published by the workflow.
 
 Users then run `brew install voquanghoa/tap/vtop2` (macOS and Linux), or the
 Linux script `install.sh` in the repository root. The script downloads
@@ -144,12 +146,6 @@ commit `flake.lock`. [nix.md](nix.md) is the page for users. To run Nix
 without installing it, use the `nixos/nix` container image. That image enables neither `nix-command` nor `flakes`:
 pass `--extra-experimental-features 'nix-command flakes'` to every `nix`
 command, or the test hides the error a new user sees.
-
-## Not done yet
-
-- [ ] The first release that publishes to crates.io from the workflow.
-      Version 0.1.7 was published by hand with `cargo publish` on 2026-12-12.
-      Set the `CARGO_REGISTRY_TOKEN` secret before the next tag.
 
 ## Before 1.0.0
 
