@@ -1,0 +1,56 @@
+# Builds the Nix flake, so a change to the flake, or to the Rust version or the
+# dependencies it reads, cannot break `nix run github:voquanghoa/vtop2`.
+# If the build fails because Cargo.toml asks for a newer Rust than the pinned
+# nixpkgs has, run `nix flake update` and commit flake.lock.
+name: Nix
+
+# Every branch push, as in ci.yml: there is deliberately no `pull_request`
+# trigger. Only changes that can affect the flake start it.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - flake.nix
+      - flake.lock
+      - Cargo.toml
+      - Cargo.lock
+      - src/**
+      - tests/**
+      - themes/**
+      - .github/workflows/nix.yml
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-latest
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+          # A GitHub-hosted Mac, never the project's self-hosted one (ci.yml).
+          - system: aarch64-darwin
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+      # Evaluates every system in the flake, so an error in a system that
+      # this runner cannot build still fails here.
+      - run: nix flake check --all-systems --no-build
+      - run: nix build --print-build-logs
+      - run: ./result/bin/vtop2 --version
+      # The README command, from a clean store path.
+      - run: nix run . -- --version

@@ -132,6 +132,17 @@ about a copy downloaded with a browser. Homebrew installs never needed it.
   `xcrun notarytool history --apple-id <id> --team-id <TEAMID>`, set them
   again, and run the failed workflow again.
 
+## The Nix flake
+
+`flake.nix` builds vtop2 from source, so a release needs no change to it: it
+reads the version from `Cargo.toml` and the dependencies from `Cargo.lock`.
+`nix run github:voquanghoa/vtop2/vX.Y.Z` runs a release. The `Nix` workflow
+(`.github/workflows/nix.yml`) builds the flake when a push changes it or the
+Rust sources. If that build fails because `rust-version` in `Cargo.toml` is
+newer than the `rustc` in the pinned nixpkgs, run `nix flake update` and
+commit `flake.lock`. To run Nix without installing it, use the `nixos/nix`
+container image.
+
 ## Not done yet
 
 - [ ] The first release that publishes to crates.io from the workflow.

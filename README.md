@@ -88,6 +88,17 @@ cargo install vtop2
 A copy installed this way does not update itself: vtop2 only shows the address
 of the newest release. To upgrade, run `cargo install vtop2` again.
 
+With [Nix](https://nixos.org) and flakes, run vtop2 without installing it:
+
+```sh
+nix run github:voquanghoa/vtop2
+```
+
+This builds the latest commit of `main`. To use a release, add its tag:
+`nix run github:voquanghoa/vtop2/v0.1.7`. To install it, run
+`nix profile install github:voquanghoa/vtop2`. The flake is
+[flake.nix](flake.nix).
+
 Every release has archives for macOS and Linux, with checksums, on the
 [Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS
 binaries of version 0.1.3 and later are signed with a Developer ID certificate
