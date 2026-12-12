@@ -227,6 +227,11 @@ To build vtop2 from source and run its checks, see
 [docs/building.md](docs/building.md). The roadmap is in [PLAN.md](PLAN.md),
 the vocabulary in [GLOSSARY.md](GLOSSARY.md).
 
+## Listed on
+
+- [Build in Public](https://buildinpublic.com/x/voquanghoa/vtop2)
+- [BuildersWave](https://builderswave.com/product/vtop2)
+
 ## Acknowledgements
 
 vtop2 would not exist without [vtop](https://github.com/MrRio/vtop) by
