@@ -69,6 +69,8 @@ img { display: block; max-width: 100%; height: auto; }
 .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 60px; }
 .logo { display: inline-flex; align-items: center; gap: 10px; font: 700 20px var(--mono); }
 .logo img { display: block; width: 30px; height: 30px; }
+#faq h3 { margin-top: 32px; }
+#faq h2 + h3 { margin-top: 24px; }
 .nav nav { display: flex; align-items: center; gap: 28px; }
 .nav nav a { color: var(--muted); font-size: 15px; }
 .nav nav a:hover { color: var(--text); text-decoration: none; }

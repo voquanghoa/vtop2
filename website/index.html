@@ -6,13 +6,98 @@
   <title>vtop2 — A graphical activity monitor for your terminal</title>
   <meta name="description" content="vtop2 shows CPU and memory charts and your processes in the terminal. Written in Rust, for macOS and Linux.">
   <link rel="canonical" href="https://vtop2.teknova.com.vn/">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="author" content="Võ Quang Hoà">
+  <meta name="theme-color" content="#0b0a1a">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/logo.png">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="vtop2 summary for AI assistants">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="vtop2">
+  <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://vtop2.teknova.com.vn/">
   <meta property="og:title" content="vtop2 — A graphical activity monitor for your terminal">
   <meta property="og:description" content="CPU and memory charts and your processes, in the terminal. For macOS and Linux.">
   <meta property="og:image" content="https://vtop2.teknova.com.vn/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="vtop2 showing CPU and memory charts and a process list in a terminal">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="vtop2 — A graphical activity monitor for your terminal">
+  <meta name="twitter:description" content="CPU and memory charts and your processes, in the terminal. Written in Rust, for macOS and Linux.">
+  <meta name="twitter:image" content="https://vtop2.teknova.com.vn/assets/social-preview.png">
+  <meta name="twitter:image:alt" content="vtop2 showing CPU and memory charts and a process list in a terminal">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://vtop2.teknova.com.vn/#website",
+        "url": "https://vtop2.teknova.com.vn/",
+        "name": "vtop2",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://vtop2.teknova.com.vn/#software",
+        "name": "vtop2",
+        "description": "A free, open-source graphical activity monitor for the terminal. It shows CPU and memory charts and a process list. Written in Rust.",
+        "url": "https://vtop2.teknova.com.vn/",
+        "image": "https://vtop2.teknova.com.vn/assets/logo.png",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "macOS, Linux",
+        "softwareHelp": "https://github.com/voquanghoa/vtop2#readme",
+        "downloadUrl": "https://github.com/voquanghoa/vtop2/releases",
+        "codeRepository": "https://github.com/voquanghoa/vtop2",
+        "programmingLanguage": "Rust",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Võ Quang Hoà", "url": "https://github.com/voquanghoa" },
+        "isBasedOn": { "@type": "SoftwareApplication", "name": "vtop", "url": "https://github.com/MrRio/vtop" }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is vtop2?",
+        "acceptedAnswer": { "@type": "Answer", "text": "vtop2 is a free, open-source activity monitor for the terminal. It draws live CPU and memory charts and lists your processes. It is written in Rust." }
+      },
+      {
+        "@type": "Question",
+        "name": "Which systems does vtop2 run on?",
+        "acceptedAnswer": { "@type": "Answer", "text": "vtop2 runs on macOS and on Linux (x86_64 and aarch64)." }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I install vtop2?",
+        "acceptedAnswer": { "@type": "Answer", "text": "On macOS, run brew install voquanghoa/tap/vtop2. On Linux, run the install script from the Install section. Then run vtop2." }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I stop a process in vtop2?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Select a process group and press Backspace twice. vtop2 then kills every process in that group." }
+      },
+      {
+        "@type": "Question",
+        "name": "Is vtop2 the same as vtop?",
+        "acceptedAnswer": { "@type": "Answer", "text": "No. vtop2 is a ground-up rewrite of vtop in Rust. It keeps vtop's look and behaviour and fixes its known bugs. It is an independent project, not affiliated with the original authors." }
+      },
+      {
+        "@type": "Question",
+        "name": "What licence does vtop2 use?",
+        "acceptedAnswer": { "@type": "Answer", "text": "vtop2 uses the MIT License. It is free to use, also for work." }
+      }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="style.css">
   <script>
     // Before the first paint, so a visitor who chose light sees no dark flash.
@@ -29,6 +114,7 @@
         <a href="#features">Features</a>
         <a href="#install">Install</a>
         <a href="#themes">Themes</a>
+        <a href="#faq">FAQ</a>
         <a href="https://github.com/voquanghoa/vtop2">GitHub</a>
         <button type="button" id="mode-toggle" aria-label="Dark theme" aria-pressed="false">
           <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A9 9 0 0 1 9.500 3a9 9 0 1 0 11.500 11.500Z"/></svg>
@@ -158,12 +244,36 @@
         </figure>
       </div>
     </section>
+
+    <section id="faq">
+      <div class="container narrow">
+        <h2>Questions</h2>
+
+        <h3>What is vtop2?</h3>
+        <p>vtop2 is a free, open-source activity monitor for the terminal. It draws live CPU and memory charts and lists your processes. It is written in Rust.</p>
+
+        <h3>Which systems does vtop2 run on?</h3>
+        <p>vtop2 runs on macOS and on Linux (x86_64 and aarch64).</p>
+
+        <h3>How do I install vtop2?</h3>
+        <p>On macOS, run <code>brew install voquanghoa/tap/vtop2</code>. On Linux, run the install script from the Install section. Then run <code>vtop2</code>.</p>
+
+        <h3>How do I stop a process in vtop2?</h3>
+        <p>Select a process group and press <kbd>⌫</kbd> twice. vtop2 then kills every process in that group.</p>
+
+        <h3>Is vtop2 the same as vtop?</h3>
+        <p>No. vtop2 is a ground-up rewrite of <a href="https://github.com/MrRio/vtop">vtop</a> in Rust. It keeps vtop's look and behaviour and fixes its known bugs. It is an independent project, not affiliated with the original authors.</p>
+
+        <h3>What licence does vtop2 use?</h3>
+        <p>vtop2 uses the MIT License. It is free to use, also for work.</p>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="container">
       <p>vtop2 is inspired by <a href="https://github.com/MrRio/vtop">vtop</a> by James Hall. It is an independent project, not affiliated with the original authors.</p>
-      <p>MIT License © 2026 Võ Quang Hoà · <a href="https://github.com/voquanghoa/vtop2">GitHub</a> · <a href="https://github.com/voquanghoa/vtop2/releases">Releases</a></p>
+      <p>MIT License © 2026 Võ Quang Hoà · <a href="https://github.com/voquanghoa/vtop2">GitHub</a> · <a href="https://github.com/voquanghoa/vtop2/releases">Releases</a> · <a href="llms.txt">llms.txt</a></p>
     </div>
   </footer>
 

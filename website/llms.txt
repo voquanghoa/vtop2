@@ -1,0 +1,28 @@
+# vtop2
+
+> vtop2 is a free, open-source graphical activity monitor for the terminal. It shows live CPU and memory charts and a process list, and runs on macOS and Linux. It is written in Rust and released under the MIT License.
+
+vtop2 is a ground-up Rust rewrite of vtop, a Node.js tool by James Hall that has not been maintained since 2018. vtop2 keeps vtop's look and behaviour and fixes its known bugs. It is an independent project and is not affiliated with the original authors.
+
+## Key facts
+
+- Platforms: macOS, and Linux (x86_64 and aarch64).
+- Language: Rust. License: MIT.
+- Charts: CPU usage and memory usage, drawn with Braille dots, with zoom.
+- Process list: grouped by command name, sortable by any column, with type-to-find, fuzzy search in full screen, and pause.
+- Kill every process in the selected group with two presses of the Backspace key.
+- 29 colour themes, previewed live. vtop2 remembers the chosen theme.
+- Keyboard and mouse support. Press `?` to see every shortcut. Press `q` to quit.
+
+## Install
+
+- macOS (Homebrew): `brew install voquanghoa/tap/vtop2`
+- Linux: `curl -LsSf https://raw.githubusercontent.com/voquanghoa/vtop2/main/install.sh | sh`. The script checks the download checksum and installs into `~/.local/bin` without `sudo`. It needs `curl`, `tar` and `xz`.
+- Run it with: `vtop2`
+
+## Links
+
+- [Website](https://vtop2.teknova.com.vn/): overview, install steps, shortcuts and theme previews.
+- [Source code and README](https://github.com/voquanghoa/vtop2): documentation, issues and license.
+- [Releases](https://github.com/voquanghoa/vtop2/releases): archives for macOS and Linux, with checksums.
+- [Original vtop](https://github.com/MrRio/vtop): the project that inspired vtop2.
