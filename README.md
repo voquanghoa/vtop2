@@ -99,6 +99,19 @@ This builds the latest commit of `main`. To use a release, add its tag:
 `nix profile install github:voquanghoa/vtop2`. The flake is
 [flake.nix](flake.nix).
 
+Nix keeps the `nix` command and flakes behind two experimental features. If
+Nix says `experimental Nix feature 'nix-command' is disabled`, turn both on
+once:
+
+```sh
+mkdir -p ~/.config/nix
+echo 'experimental-features = nix-command flakes' >> ~/.config/nix/nix.conf
+```
+
+On NixOS, set `nix.settings.experimental-features = [ "nix-command" "flakes" ];`
+in your configuration. For one command only, run
+`nix --extra-experimental-features 'nix-command flakes' run github:voquanghoa/vtop2`.
+
 Every release has archives for macOS and Linux, with checksums, on the
 [Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS
 binaries of version 0.1.3 and later are signed with a Developer ID certificate

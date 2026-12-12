@@ -141,7 +141,9 @@ reads the version from `Cargo.toml` and the dependencies from `Cargo.lock`.
 Rust sources. If that build fails because `rust-version` in `Cargo.toml` is
 newer than the `rustc` in the pinned nixpkgs, run `nix flake update` and
 commit `flake.lock`. To run Nix without installing it, use the `nixos/nix`
-container image.
+container image. That image enables neither `nix-command` nor `flakes`:
+pass `--extra-experimental-features 'nix-command flakes'` to every `nix`
+command, or the test hides the error a new user sees.
 
 ## Not done yet
 
