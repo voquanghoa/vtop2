@@ -112,6 +112,15 @@ On NixOS, set `nix.settings.experimental-features = [ "nix-command" "flakes" ];`
 in your configuration. For one command only, run
 `nix --extra-experimental-features 'nix-command flakes' run github:voquanghoa/vtop2`.
 
+If Nix says `getting status of "/nix/var/nix/daemon-socket/socket": Permission
+denied`, you installed Nix with Ubuntu's `nix-bin` package, which lets only the
+`nix-users` group use the Nix daemon. Add yourself to it and log in again:
+`sudo usermod -aG nix-users "$USER"`.
+
+The first run builds vtop2 from source. It downloads the Rust toolchain
+(several hundred MiB) and runs the tests, so it takes a few minutes. Later runs
+start at once.
+
 Every release has archives for macOS and Linux, with checksums, on the
 [Releases page](https://github.com/voquanghoa/vtop2/releases). The macOS
 binaries of version 0.1.3 and later are signed with a Developer ID certificate
