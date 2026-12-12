@@ -240,6 +240,7 @@ the vocabulary in [GLOSSARY.md](GLOSSARY.md).
 
 - [Build in Public](https://buildinpublic.com/x/voquanghoa/vtop2)
 - [BuildersWave](https://builderswave.com/product/vtop2)
+- [crates.io](https://crates.io/crates/vtop2)
 
 ## Acknowledgements
 
