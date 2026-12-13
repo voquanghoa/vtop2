@@ -147,6 +147,31 @@ without installing it, use the `nixos/nix` container image. That image enables n
 pass `--extra-experimental-features 'nix-command flakes'` to every `nix`
 command, or the test hides the error a new user sees.
 
+## Statistics
+
+Homebrew publishes no install numbers for a third-party Tap. The nearest figure
+is the download counter of each release archive: `brew install` downloads the
+archive of its platform from GitHub Releases.
+
+To read the counters now:
+
+```sh
+gh api repos/voquanghoa/vtop2/releases --paginate \
+  --jq '.[].assets[] | select(.name | test("^vtop2-.*\\.tar\\.xz$")) | [.name, .download_count] | @tsv'
+```
+
+A counter also counts `install.sh`, direct downloads and every `brew upgrade`.
+It is a count of downloads, not of users. GitHub keeps only the current total,
+and only 14 days of clone traffic for the Tap. So `.github/workflows/stats.yml`
+saves both once a day to the `stats` branch (never `main`):
+
+- `downloads.csv`: `date,tag,asset,downloads`, one row per archive and day.
+- `tap-clones.csv`: `date,clones,unique_clones` for `voquanghoa/homebrew-tap`.
+
+The clone traffic needs push access to the Tap, so the workflow reads it with
+the `HOMEBREW_TAP_TOKEN` secret. If that token is missing or refused, the
+workflow logs a warning and still saves the downloads.
+
 ## Before 1.0.0
 
 - [ ] The manual side-by-side checklist in [PLAN.md](../PLAN.md) is done.

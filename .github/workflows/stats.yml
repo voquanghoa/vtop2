@@ -1,0 +1,95 @@
+# Download statistics. GitHub keeps only the current total of each release
+# asset, and only 14 days of clone traffic. This workflow saves both once a day
+# to the `stats` branch, so the history stays (docs/releasing.md#statistics).
+#
+# Homebrew shows no numbers for a third-party Tap. The archives that `brew install`
+# downloads are release assets, so their counters are the nearest figure.
+#
+# The job writes only to the orphan `stats` branch, never to `main`.
+name: Stats
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stats
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    name: Snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Open the stats branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git clone --quiet --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" stats
+          cd stats
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin stats >/dev/null; then
+            git checkout --quiet stats
+          else
+            git checkout --quiet --orphan stats
+            git rm -rf --quiet . || true
+          fi
+
+      - name: Save the release downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd stats
+          file=downloads.csv
+          [ -f "$file" ] || echo "date,tag,asset,downloads" > "$file"
+          today=$(date -u +%F)
+          # Only the archives: the checksums and the formula are not installs.
+          gh api "repos/$REPO/releases" --paginate \
+            --jq ".[] | .tag_name as \$t | .assets[] | select(.name | test(\"^vtop2-.*\\\\.tar\\\\.xz\$\")) | [\"$today\", \$t, .name, .download_count] | @csv" \
+            | tr -d '"' >> "$file"
+          # A second run on the same day replaces the first.
+          { head -n 1 "$file"; tail -n +2 "$file" | sort -t, -k1,3 -u; } > "$file.new"
+          mv "$file.new" "$file"
+
+      - name: Save the Tap clones
+        env:
+          # The traffic API needs push access to the Tap. The default token
+          # reaches only this repository, so the Tap token is used.
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd stats
+          file=tap-clones.csv
+          [ -f "$file" ] || echo "date,clones,unique_clones" > "$file"
+          if ! out=$(gh api repos/voquanghoa/homebrew-tap/traffic/clones 2>&1); then
+            echo "::warning::Tap traffic not read: $out"
+            exit 0
+          fi
+          # GitHub returns the last 14 days: a later run corrects a day that was partial.
+          jq -r '.clones[] | [(.timestamp[:10]), .count, .uniques] | @csv' <<<"$out" | tr -d '"' > fresh.csv
+          { tail -n +2 "$file"; cat fresh.csv; } | sort -t, -k1,1 -s | tac | sort -t, -k1,1 -u | sort -t, -k1,1 > merged.csv
+          { head -n 1 "$file"; cat merged.csv; } > "$file.new"
+          mv "$file.new" "$file"
+          rm -f fresh.csv merged.csv
+
+      - name: Commit
+        run: |
+          set -euo pipefail
+          cd stats
+          git add downloads.csv tap-clones.csv
+          if git diff --cached --quiet; then
+            echo "No change."
+            exit 0
+          fi
+          git commit --quiet -m "Stats $(date -u +%F)"
+          git push --quiet origin stats
