@@ -116,6 +116,8 @@ fn whole_disk(device: &str) -> Option<&str> {
 /// The whole disks of the attached disk images (`.dmg` files, Xcode's
 /// simulator runtimes), from the `dev-entry`s of `hdiutil info -plist`. An
 /// APFS image lists its synthesized container disk too.
+// Only macOS has disk images to look up; tests run it everywhere.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn image_disks(plist: &str) -> BTreeSet<String> {
     plist
         .split("<key>dev-entry</key>")
