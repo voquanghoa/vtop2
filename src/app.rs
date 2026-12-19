@@ -13,8 +13,8 @@ use crate::cli::Cli;
 use crate::dashboard::{Dashboard, Effect};
 use crate::notice::{self, Notice};
 use crate::sensors::{
-    CPU_POLL_INTERVAL, CpuSensor, MEMORY_POLL_INTERVAL, MemorySensor, PROCESS_POLL_INTERVAL,
-    ProcessSensor,
+    CPU_POLL_INTERVAL, CpuSensor, MEMORY_POLL_INTERVAL, MachineSensor, MemorySensor,
+    OVERVIEW_POLL_INTERVAL, PROCESS_POLL_INTERVAL, ProcessSensor,
 };
 use crate::ui;
 use crate::update::{self, InstallMethod, State};
@@ -73,6 +73,8 @@ pub struct App {
     cpu: CpuSensor,
     memory: MemorySensor,
     processes: ProcessSensor,
+    /// `None` when the Overview is turned off.
+    machine: Option<MachineSensor>,
 
     dashboard: Dashboard,
     mouse: bool,
@@ -89,6 +91,7 @@ struct Timers {
     cpu: Instant,
     memory: Instant,
     processes: Instant,
+    overview: Instant,
     header: Instant,
 }
 
@@ -98,6 +101,7 @@ impl App {
         theme: String,
         config: Option<PathBuf>,
         updates: Option<Updates>,
+        overview: bool,
     ) -> Result<Self, sysinfo::Error> {
         let quit_at =
             (cli.quit_after > 0).then(|| Instant::now() + Duration::from_secs(cli.quit_after));
@@ -113,6 +117,11 @@ impl App {
             cpu: CpuSensor::new()?,
             memory: MemorySensor::new()?,
             processes: ProcessSensor::new()?,
+            machine: if overview {
+                Some(MachineSensor::new()?)
+            } else {
+                None
+            },
             mouse: cli.mouse,
             select_first_at: None,
             hostname: sysinfo::System::host_name().unwrap_or_default(),
@@ -135,10 +144,19 @@ impl App {
             cpu: start + CPU_POLL_INTERVAL,
             memory: start + MEMORY_POLL_INTERVAL,
             processes: start + PROCESS_POLL_INTERVAL,
+            overview: start + OVERVIEW_POLL_INTERVAL,
             header: start + HEADER_INTERVAL,
         };
         let size = terminal.size()?;
-        self.dashboard = Dashboard::new(&self.theme, self.mouse, (size.width, size.height));
+        let dashboard = Dashboard::new(&self.theme, self.mouse, (size.width, size.height));
+        self.dashboard = match &self.machine {
+            Some(sensor) => {
+                let mut dashboard = dashboard.with_overview();
+                dashboard.set_machine(sensor.machine().clone());
+                dashboard
+            }
+            None => dashboard,
+        };
         // A newer Release found by an earlier run shows at once.
         let known = self
             .updates
@@ -180,8 +198,19 @@ impl App {
                 self.processes.poll();
                 timers.processes = now + PROCESS_POLL_INTERVAL;
             }
+            if now >= timers.overview {
+                if let Some(sensor) = self.machine.as_mut() {
+                    sensor.poll();
+                    self.dashboard.set_machine(sensor.machine().clone());
+                    redraw = true;
+                }
+                timers.overview = now + OVERVIEW_POLL_INTERVAL;
+            }
             if now >= timers.header {
                 self.update_header();
+                if self.machine.is_some() {
+                    self.dashboard.set_uptime(MachineSensor::uptime());
+                }
                 timers.header = now + HEADER_INTERVAL;
                 redraw = true;
             }
@@ -208,6 +237,7 @@ impl App {
                 timers.cpu,
                 timers.memory,
                 timers.processes,
+                timers.overview,
                 timers.header,
             ]
             .into_iter()

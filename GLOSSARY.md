@@ -10,8 +10,12 @@ A graphical activity monitor for the terminal: a Rust rewrite that reproduces th
 The top row showing the app name and hostname on the left, the Load Average in the middle and the wall-clock time on the right.
 
 **CPU Chart**:
-The full-width upper panel plotting overall CPU usage over time.
+The upper panel plotting overall CPU usage over time: the upper-left one beside the Overview, or the full-width one when the Overview is hidden.
 _Avoid_: CPU graph, graph1
+
+**Overview**:
+The upper-right panel describing the machine: its Uptime, CPU, total memory and swap, and how full each physical disk is.
+_Avoid_: info panel, static panel, system panel
 
 **Memory Chart**:
 The lower-left panel plotting used memory as a share of total memory over time.
@@ -46,6 +50,10 @@ _Avoid_: info, splash screen, version dialog
 One reading of a metric, as a percentage from 0 to 100.
 _Avoid_: data point, value
 
+**Uptime**:
+How long the machine has run since it last booted.
+_Avoid_: running time (that could mean vtop2's own)
+
 **Process Group**:
 All running processes that share the same command name, shown as one row.
 _Avoid_: process, app
@@ -73,6 +81,10 @@ _Avoid_: inspector, info
 **Full Screen Process List**:
 The Process List filling the screen, with more columns and a Search.
 _Avoid_: maximized view, zoom (Zoom Level is the charts')
+
+**Full Screen Overview**:
+The Overview filling the screen, with more about the machine: its operating system, every temperature sensor, network interface and physical disk.
+_Avoid_: maximized view, zoom (Zoom Level is the charts'), system info
 
 **Search**:
 Narrowing the Full Screen Process List to the Process Groups whose names fuzzily match what is typed. Unlike Find, it hides the rows that do not match.

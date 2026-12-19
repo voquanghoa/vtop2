@@ -38,6 +38,8 @@ pub enum Action {
     Update,
     /// Enter: Process Details for the selected Process Group.
     OpenDetails,
+    /// Tab: fill the screen with the Overview, or go back.
+    ToggleOverview,
 }
 
 /// Process List movements.
@@ -105,6 +107,7 @@ impl Input {
             KeyCode::Char('.') | KeyCode::F(1) => Action::OpenAbout,
             KeyCode::Char('!') => Action::Update,
             KeyCode::Enter => Action::OpenDetails,
+            KeyCode::Tab => Action::ToggleOverview,
             KeyCode::Char(c) if c.is_alphanumeric() => Action::Find(c),
             _ => return Vec::new(),
         };

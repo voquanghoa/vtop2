@@ -31,6 +31,11 @@ pub struct Cli {
     /// `check_updates = false` in the config file)
     #[arg(long = "no-update-check", action = clap::ArgAction::SetFalse)]
     pub update_check: bool,
+
+    /// Hide the Overview and show vtop's layout (to hide it for good, put
+    /// `overview = false` in the config file)
+    #[arg(long = "no-overview", action = clap::ArgAction::SetFalse)]
+    pub overview: bool,
 }
 
 #[cfg(test)]
@@ -49,6 +54,7 @@ mod tests {
         assert_eq!(cli.quit_after, 0);
         assert_eq!(cli.update_interval, 300);
         assert!(cli.update_check);
+        assert!(cli.overview);
     }
 
     #[test]
@@ -62,12 +68,14 @@ mod tests {
             "--update-interval",
             "100",
             "--no-update-check",
+            "--no-overview",
         ]);
         assert_eq!(cli.theme.as_deref(), Some("nord"));
         assert!(!cli.mouse);
         assert_eq!(cli.quit_after, 5);
         assert_eq!(cli.update_interval, 100);
         assert!(!cli.update_check);
+        assert!(!cli.overview);
     }
 
     #[test]

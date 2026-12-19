@@ -13,6 +13,7 @@ mod help;
 mod input;
 mod list;
 mod notice;
+mod overview;
 mod picker;
 mod sensors;
 mod table;
@@ -68,7 +69,8 @@ fn main() -> io::Result<()> {
         execute!(io::stdout(), EnableMouseCapture)?;
     }
 
-    let result = match App::new(&cli, theme, config.clone(), updates) {
+    let overview = cli.overview && config.as_deref().is_none_or(config::show_overview);
+    let result = match App::new(&cli, theme, config.clone(), updates, overview) {
         Ok(app) => app.run(&mut terminal),
         Err(err) => Err(io::Error::other(err.to_string())),
     };

@@ -1,6 +1,7 @@
-//! The screen: Header, CPU Chart, Memory Chart, Process List and Footer,
-//! built the way vtop's app.js built its blessed widgets: same geometry, same
-//! content, same drawing order.
+//! The screen: Header, CPU Chart, Overview, Memory Chart, Process List and
+//! Footer, built the way vtop's app.js built its blessed widgets: same
+//! geometry, same content, same drawing order. Without the Overview the
+//! screen is vtop's.
 
 use crate::about;
 use crate::blessed::{Align, Attr, Element, Screen};
@@ -9,8 +10,9 @@ use crate::colour::TermColour;
 use crate::details;
 use crate::help;
 use crate::notice::{self, Notice};
+use crate::overview::{self, Line};
 use crate::picker;
-use crate::sensors::{ProcessGroup, SortColumn, SortOrder};
+use crate::sensors::{Machine, Platform, ProcessGroup, SortColumn, SortOrder};
 use crate::table::{self, Table};
 use crate::theme::{self as themes, Theme};
 
@@ -40,6 +42,15 @@ const FULL_SCREEN_KEYS: [(&str, &str); 8] = [
     ("[", "CPU"),
     ("]", "Mem"),
     ("|", "Pause"),
+];
+
+/// The Footer's key bindings while the Overview fills the screen.
+const FULL_SCREEN_OVERVIEW_KEYS: [(&str, &str); 5] = [
+    ("Esc", "Back"),
+    ("↑↓", "Scroll"),
+    ("\\", "Theme"),
+    ("?", "Help"),
+    (".", "About"),
 ];
 
 /// Shown after the Process List's label while it is paused.
@@ -85,10 +96,38 @@ pub struct ScreenModel<'a> {
     pub details: Option<DetailsView<'a>>,
     /// The Process List fills the screen, filtered by this search.
     pub full_screen: Option<SearchView<'a>>,
+    /// The Overview, unless it is turned off.
+    pub overview: Option<OverviewView<'a>>,
     /// The Update Notice, which takes the project URL's place, and for how
     /// many milliseconds it has been shown.
     pub notice: Option<(&'a Notice, u64)>,
 }
+
+/// What the Overview shows.
+#[derive(Debug, Clone, Copy)]
+pub struct OverviewView<'a> {
+    /// `None` until the sensor has read the machine.
+    pub machine: Option<&'a Machine>,
+    /// Running processes, from the Process List.
+    pub processes: usize,
+    /// The first line shown.
+    pub scroll: usize,
+    /// The Overview fills the screen.
+    pub full_screen: bool,
+}
+
+/// What fills the space between the Header and the Footer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum View {
+    /// The charts, the Overview if it fits, and the Process List.
+    #[default]
+    Dashboard,
+    FullScreenList,
+    FullScreenOverview,
+}
+
+/// A box on screen: left, top, width, height.
+pub type Area = (i32, i32, i32, i32);
 
 /// The full screen Process List's search: the query, and how many Process
 /// Groups match it out of how many.
@@ -132,6 +171,12 @@ pub struct Layout {
     /// line in full screen.
     pub search_rows: i32,
     pub full_screen: bool,
+    /// Width of the CPU Chart box: the whole screen without the Overview.
+    pub cpu_width: i32,
+    /// The Overview's box, when it is on screen.
+    pub overview: Option<Area>,
+    /// The Overview fills the screen; nothing else is drawn below the Header.
+    pub overview_full: bool,
 }
 
 impl Layout {
@@ -149,6 +194,41 @@ impl Layout {
             process_width: cols - memory_width,
             search_rows: 0,
             full_screen: false,
+            cpu_width: cols,
+            overview: None,
+            overview_full: false,
+        }
+    }
+
+    /// The CPU Chart on the left half of the top row and the Overview on the
+    /// right half, lined up with the Memory Chart and the Process List below.
+    /// When the screen is too small for the Overview, vtop's layout.
+    pub fn with_overview(cols: u16, rows: u16) -> Self {
+        let mut layout = Self::new(cols, rows);
+        if cols >= overview::MIN_COLS && rows >= overview::MIN_ROWS {
+            layout.cpu_width = layout.memory_width;
+            layout.overview = Some((
+                layout.memory_width,
+                1,
+                layout.cols - layout.memory_width,
+                layout.graph_height,
+            ));
+        }
+        layout
+    }
+
+    /// The Overview alone between the Header and the Footer.
+    pub fn full_screen_overview(cols: u16, rows: u16) -> Self {
+        let (c, r) = (i32::from(cols), i32::from(rows));
+        Layout {
+            graph_height: 0,
+            memory_width: 0,
+            bottom_height: 0,
+            process_left: 0,
+            process_width: c,
+            overview: Some((0, 1, c, (r - 2).max(0))),
+            overview_full: true,
+            ..Self::new(cols, rows)
         }
     }
 
@@ -166,15 +246,34 @@ impl Layout {
             process_width: cols,
             search_rows: 1,
             full_screen: true,
+            cpu_width: cols,
+            overview: None,
+            overview_full: false,
         }
     }
 
-    pub fn for_mode(cols: u16, rows: u16, full_screen: bool) -> Self {
-        if full_screen {
-            Self::full_screen(cols, rows)
-        } else {
-            Self::new(cols, rows)
+    /// The layout of `view`, with the Overview unless it is turned off.
+    pub fn for_view(cols: u16, rows: u16, view: View, overview: bool) -> Self {
+        match view {
+            View::FullScreenList => Self::full_screen(cols, rows),
+            View::FullScreenOverview => Self::full_screen_overview(cols, rows),
+            View::Dashboard if overview => Self::with_overview(cols, rows),
+            View::Dashboard => Self::new(cols, rows),
         }
+    }
+
+    /// The Overview's maximize / minimize icon: its row and columns.
+    pub fn overview_icon(&self) -> Option<(i32, std::ops::Range<i32>)> {
+        let (left, top, width, _) = self.overview?;
+        let right = left + width - 2;
+        let icon = MAXIMIZE_ICON.chars().count() as i32;
+        Some((top, right - icon..right))
+    }
+
+    /// Where the Overview's lines go, inside its border.
+    pub fn overview_text(&self) -> Option<Area> {
+        let (left, top, width, height) = self.overview?;
+        Some((left + 1, top + 1, (width - 2).max(0), (height - 2).max(0)))
     }
 
     /// The maximize / minimize icon: its row and columns.
@@ -205,7 +304,7 @@ impl Layout {
     }
 
     fn cpu_canvas(&self) -> (usize, usize) {
-        canvas_size(self.cols, self.graph_height)
+        canvas_size(self.cpu_width, self.graph_height)
     }
 
     fn memory_canvas(&self) -> (usize, usize) {
@@ -253,18 +352,34 @@ pub fn header_column(layout: &Layout, sort: SortOrder, x: i32) -> Option<SortCol
     SortColumn::ALL.get(index).copied()
 }
 
-fn footer_keys(full_screen: bool) -> &'static [(&'static str, &'static str)] {
-    if full_screen {
+fn footer_keys(layout: &Layout) -> &'static [(&'static str, &'static str)] {
+    if layout.overview_full {
+        &FULL_SCREEN_OVERVIEW_KEYS
+    } else if layout.full_screen {
         &FULL_SCREEN_KEYS
     } else {
         &FOOTER_KEYS
     }
 }
 
+/// The Overview's lines for `layout`'s box, all of them: the box shows the
+/// ones from `view.scroll` that fit.
+pub fn overview_lines(layout: &Layout, view: &OverviewView) -> Vec<Line> {
+    let (Some((_, _, width, _)), Some(machine)) = (layout.overview_text(), view.machine) else {
+        return Vec::new();
+    };
+    let width = width as usize;
+    if layout.overview_full {
+        overview::full_lines(machine, view.processes, width, Platform::CURRENT)
+    } else {
+        overview::lines(machine, view.processes, width, Platform::CURRENT)
+    }
+}
+
 /// Where the Update Notice is drawn: its row, columns and text.
 pub fn notice_area(layout: &Layout, notice: &Notice) -> (i32, std::ops::Range<i32>, String) {
     // Each binding is two spaces, the key, a space and the action.
-    let keys_width: usize = footer_keys(layout.full_screen)
+    let keys_width: usize = footer_keys(layout)
         .iter()
         .map(|(key, action)| key.chars().count() + action.chars().count() + 3)
         .sum();
@@ -291,11 +406,21 @@ fn render_notice(screen: &mut Screen, theme: &Theme, layout: &Layout, notice: &N
     }
 }
 
+/// What `model` fills the screen with.
+pub fn view(model: &ScreenModel) -> View {
+    if model.overview.is_some_and(|o| o.full_screen) {
+        View::FullScreenOverview
+    } else if model.full_screen.is_some() {
+        View::FullScreenList
+    } else {
+        View::Dashboard
+    }
+}
+
 pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
-    let layout = Layout::for_mode(cols, rows, model.full_screen.is_some());
+    let layout = Layout::for_view(cols, rows, view(model), model.overview.is_some());
     let theme = model.theme;
     let mut screen = Screen::new(cols, rows);
-    let border = |c: TermColour| Some(Attr::fg(c));
 
     // Header: vtop appended the title, then the clock, then the load average.
     let title = format!(" vtop2 for {} ", model.hostname);
@@ -338,7 +463,7 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
 
     // Footer.
     let mut footer = String::new();
-    for (key, action) in footer_keys(layout.full_screen) {
+    for (key, action) in footer_keys(&layout) {
         footer.push_str(&format!(
             "  {{white-bg}}{{black-fg}}{key}{{/black-fg}}{{/white-bg}} {action}"
         ));
@@ -361,11 +486,88 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         render_notice(&mut screen, theme, &layout, notice, shown_ms);
     }
 
-    if !layout.full_screen {
+    if !layout.full_screen && !layout.overview_full {
         render_charts(&mut screen, model, &layout);
     }
+    if let Some(view) = model.overview {
+        render_overview(&mut screen, theme, &layout, &view);
+    }
+    if !layout.overview_full {
+        render_process_list(&mut screen, model, &layout);
+    }
 
-    let table = process_table(&layout, model.rows, model.sort);
+    if let Some(view) = model.picker {
+        render_picker(&mut screen, theme, view, cols, rows);
+    }
+    if let Some(view) = model.details {
+        render_details(&mut screen, theme, view, cols, rows);
+    }
+    if model.help {
+        render_help(&mut screen, theme, cols, rows);
+    }
+    if model.about {
+        render_about(&mut screen, theme, cols, rows);
+    }
+    screen
+}
+
+/// The Overview's box and the lines that fit in it, with `▲` / `▼` on its
+/// right border when there are more above or below.
+fn render_overview(screen: &mut Screen, theme: &Theme, layout: &Layout, view: &OverviewView) {
+    let (Some((left, top, width, height)), Some((x, y, w, h))) =
+        (layout.overview, layout.overview_text())
+    else {
+        return;
+    };
+    let panel = Element {
+        left,
+        top,
+        width,
+        height,
+        style: Attr::fg(theme.table),
+        border: Some(Attr::fg(theme.table_border)),
+        ..Element::default()
+    };
+    panel.render(screen);
+    panel.label(" Overview ").render(screen);
+    let lines = overview_lines(layout, view);
+    let scroll = view.scroll.min(lines.len().saturating_sub(h as usize));
+    for (row, line) in lines.iter().skip(scroll).take(h as usize).enumerate() {
+        let text = Attr {
+            bold: line.heading,
+            ..Attr::fg(theme.table)
+        };
+        for (column, ch) in line.text.chars().take(w as usize).enumerate() {
+            let filled = line
+                .bar
+                .is_some_and(|(start, n)| (start..start + n).contains(&column));
+            let attr = if filled { Attr::fg(theme.chart) } else { text };
+            screen.set(x + column as i32, y + row as i32, attr, ch);
+        }
+    }
+    let marker = Attr::fg(theme.table_border);
+    if scroll > 0 {
+        screen.set(left + width - 1, y, marker, '▲');
+    }
+    if scroll + (h as usize) < lines.len() {
+        screen.set(left + width - 1, y + h - 1, marker, '▼');
+    }
+    if let Some((row, columns)) = layout.overview_icon() {
+        let icon = if layout.overview_full {
+            MINIMIZE_ICON
+        } else {
+            MAXIMIZE_ICON
+        };
+        for (x, ch) in columns.zip(icon.chars()) {
+            screen.set(x, row, Attr::default(), ch);
+        }
+    }
+}
+
+fn render_process_list(screen: &mut Screen, model: &ScreenModel, layout: &Layout) {
+    let theme = model.theme;
+    let border = |c: TermColour| Some(Attr::fg(c));
+    let table = process_table(layout, model.rows, model.sort);
     let processes = Element {
         left: layout.process_left,
         top: layout.graph_height + 1,
@@ -379,7 +581,7 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         },
         ..Element::default()
     };
-    processes.render(&mut screen);
+    processes.render(screen);
 
     // The list sits under the header row, inside the border.
     let list = Element {
@@ -389,7 +591,7 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         height: layout.list_height() as i32,
         ..Element::default()
     };
-    list.render(&mut screen);
+    list.render(screen);
     for (i, line) in table.body.iter().enumerate().skip(model.scroll) {
         let row = (i - model.scroll) as i32;
         if row >= list.height {
@@ -413,14 +615,14 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
             content: line.clone(),
             ..Element::default()
         }
-        .render(&mut screen);
+        .render(screen);
     }
     if model.paused {
         processes
             .label(&format!(" Process List {PAUSED_ICON} "))
-            .render(&mut screen);
+            .render(screen);
     } else {
-        processes.label(" Process List ").render(&mut screen);
+        processes.label(" Process List ").render(screen);
     }
     let (icon_row, icon_columns) = layout.icon();
     Element {
@@ -436,21 +638,7 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
         .to_owned(),
         ..Element::default()
     }
-    .render(&mut screen);
-
-    if let Some(view) = model.picker {
-        render_picker(&mut screen, theme, view, cols, rows);
-    }
-    if let Some(view) = model.details {
-        render_details(&mut screen, theme, view, cols, rows);
-    }
-    if model.help {
-        render_help(&mut screen, theme, cols, rows);
-    }
-    if model.about {
-        render_about(&mut screen, theme, cols, rows);
-    }
-    screen
+    .render(screen);
 }
 
 /// The search line above the full screen Process List's header.
@@ -487,7 +675,7 @@ fn render_charts(screen: &mut Screen, model: &ScreenModel, layout: &Layout) {
     let cpu = Element {
         left: 0,
         top: 1,
-        width: layout.cols,
+        width: layout.cpu_width,
         height: layout.graph_height,
         style: Attr::fg(theme.chart),
         border: border(theme.chart_border),
