@@ -6,6 +6,7 @@
 //! ```toml
 //! theme = "nord"
 //! check_updates = false  # never check for a new version
+//! overview = false       # vtop's layout, without the Overview
 //! ```
 //!
 //! The theme in use at startup is `--theme` if given, else the saved theme,
@@ -51,6 +52,15 @@ pub fn check_updates(path: &Path) -> bool {
         .unwrap_or(true)
 }
 
+/// `false` only if the file says `overview = false`.
+pub fn show_overview(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| text.parse::<toml::Table>().ok())
+        .and_then(|table| table.get("overview")?.as_bool())
+        .unwrap_or(true)
+}
+
 /// Saves `theme`, keeping any other settings already in the file.
 pub fn save_theme(path: &Path, theme: &str) -> std::io::Result<()> {
     let mut table: toml::Table = std::fs::read_to_string(path)
@@ -92,6 +102,21 @@ mod tests {
         // Saving a theme keeps the setting.
         save_theme(&path, "acid").unwrap();
         assert!(!check_updates(&path));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_overview_is_on_unless_the_file_says_false() {
+        let dir = std::env::temp_dir().join(format!("vtop2-overview-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.toml");
+        assert!(show_overview(&path), "no file");
+        std::fs::write(&path, "overview = true\n").unwrap();
+        assert!(show_overview(&path));
+        std::fs::write(&path, "overview = false\n").unwrap();
+        assert!(!show_overview(&path));
+        save_theme(&path, "acid").unwrap();
+        assert!(!show_overview(&path));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

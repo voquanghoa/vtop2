@@ -14,9 +14,11 @@ use crate::input::{Action, Input, ListCommand};
 use crate::list::ListState;
 use crate::notice::Notice;
 use crate::picker::{self, ThemePicker};
-use crate::sensors::{ProcessGroup, SortOrder, sort_groups};
+use crate::sensors::{Machine, ProcessGroup, SortOrder, sort_groups};
 use crate::theme::{self, Theme};
-use crate::ui::{self, DetailsView, Layout, PickerView, ScreenModel, SearchView};
+use crate::ui::{
+    self, DetailsView, Layout, OverviewView, PickerView, ScreenModel, SearchView, View,
+};
 
 /// Work only the App can do.
 #[derive(Debug, Clone, PartialEq)]
@@ -83,6 +85,16 @@ pub struct Dashboard {
     notice: Option<Notice>,
     /// How long the Notice has been shown, for its shimmer.
     notice_ms: u64,
+    /// The Overview is turned on (not `--no-overview`).
+    overview: bool,
+    /// The Overview fills the screen.
+    overview_full: bool,
+    /// The Overview's first line shown.
+    overview_scroll: usize,
+    /// What the Overview shows, once the sensor has read it.
+    machine: Option<Machine>,
+    /// Running processes, counted even while the Process List is paused.
+    process_count: usize,
 }
 
 impl Dashboard {
@@ -117,7 +129,118 @@ impl Dashboard {
             size,
             notice: None,
             notice_ms: 0,
+            overview: false,
+            overview_full: false,
+            overview_scroll: 0,
+            machine: None,
+            process_count: 0,
         }
+    }
+
+    /// Turns the Overview on. Without it the screen is vtop's.
+    pub fn with_overview(mut self) -> Self {
+        self.overview = true;
+        self.list.resize(self.visible_rows());
+        self
+    }
+
+    pub fn set_machine(&mut self, machine: Machine) {
+        self.machine = Some(machine);
+    }
+
+    /// Counts the Uptime on between the sensor's readings.
+    pub fn set_uptime(&mut self, seconds: u64) {
+        if let Some(machine) = self.machine.as_mut() {
+            machine.uptime = seconds;
+        }
+    }
+
+    /// Fills the screen with the Overview, or goes back to the dashboard.
+    /// From the full screen Process List it goes straight to the Overview.
+    /// Does nothing when the Overview is turned off.
+    fn toggle_overview(&mut self) {
+        if !self.overview {
+            return;
+        }
+        if self.full_screen {
+            self.toggle_full_screen();
+        }
+        self.overview_full = !self.overview_full;
+        self.overview_scroll = 0;
+        self.input.reset();
+    }
+
+    fn overview_view(&self) -> Option<OverviewView<'_>> {
+        self.overview.then_some(OverviewView {
+            machine: self.machine.as_ref(),
+            processes: self.process_count,
+            scroll: self.overview_scroll,
+            full_screen: self.overview_full,
+        })
+    }
+
+    /// Scrolls the Overview by `by` lines, within its lines.
+    fn scroll_overview(&mut self, by: i64) {
+        let layout = self.layout();
+        let (Some(view), Some((_, _, _, height))) = (self.overview_view(), layout.overview_text())
+        else {
+            return;
+        };
+        let lines = ui::overview_lines(&layout, &view).len();
+        let max = lines.saturating_sub(height.max(0) as usize) as i64;
+        let scroll = self.overview_scroll.min(max as usize) as i64;
+        self.overview_scroll = scroll.saturating_add(by).clamp(0, max) as usize;
+    }
+
+    /// Keys of the Full Screen Overview: Tab or Esc go back, arrows and
+    /// paging keys scroll, and only the keys that open a popup, update or
+    /// quit act as usual. Nothing reaches the hidden Process List, so `⌫⌫`
+    /// cannot kill a group the user cannot see.
+    fn overview_key(&mut self, key: KeyEvent) -> Vec<Effect> {
+        if key.kind != KeyEventKind::Press {
+            return Vec::new();
+        }
+        let page = self
+            .layout()
+            .overview_text()
+            .map_or(1, |(_, _, _, h)| i64::from(h.max(1)));
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let by = match key.code {
+            KeyCode::Esc | KeyCode::Tab if !ctrl => {
+                self.toggle_overview();
+                return Vec::new();
+            }
+            KeyCode::Up => -1,
+            KeyCode::Down => 1,
+            KeyCode::PageUp => -page,
+            KeyCode::PageDown => page,
+            KeyCode::Char('b') if ctrl => -page,
+            KeyCode::Char('f') if ctrl => page,
+            KeyCode::Char('u') if ctrl => -page / 2,
+            KeyCode::Char('d') if ctrl => page / 2,
+            KeyCode::Home | KeyCode::Left => i64::MIN / 2,
+            KeyCode::End | KeyCode::Right => i64::MAX / 2,
+            _ => {
+                return self
+                    .input
+                    .key(key)
+                    .into_iter()
+                    .filter(|action| {
+                        matches!(
+                            action,
+                            Action::Quit
+                                | Action::OpenThemePicker
+                                | Action::OpenHelp
+                                | Action::OpenAbout
+                                | Action::Update
+                        )
+                    })
+                    .filter_map(|action| self.perform(action))
+                    .collect();
+            }
+        };
+        self.scroll_overview(by);
+        Vec::new()
     }
 
     pub fn set_notice(&mut self, notice: Notice) {
@@ -166,6 +289,9 @@ impl Dashboard {
         }
         if let Some(sample) = memory {
             self.memory_history.record(self.position, sample);
+        }
+        if let Some(groups) = groups {
+            self.process_count = groups.iter().map(|g| g.count).sum();
         }
         if self.paused {
             return;
@@ -327,16 +453,48 @@ impl Dashboard {
         }
         if let Event::Mouse(mouse) = event
             && self.mouse
-            && mouse.kind == MouseEventKind::Up(MouseButton::Left)
         {
-            let (row, columns) = self.layout().icon();
-            if i32::from(mouse.row) == row && columns.contains(&i32::from(mouse.column)) {
-                self.toggle_full_screen();
+            let (x, y) = (i32::from(mouse.column), i32::from(mouse.row));
+            let layout = self.layout();
+            let on = |area: Option<ui::Area>| {
+                area.is_some_and(|(l, t, w, h)| x >= l && x < l + w && y >= t && y < t + h)
+            };
+            match mouse.kind {
+                MouseEventKind::Up(MouseButton::Left) => {
+                    if let Some((row, columns)) = layout.overview_icon()
+                        && y == row
+                        && columns.contains(&x)
+                    {
+                        self.toggle_overview();
+                        return Vec::new();
+                    }
+                    let (row, columns) = layout.icon();
+                    if !self.overview_full && y == row && columns.contains(&x) {
+                        self.toggle_full_screen();
+                        return Vec::new();
+                    }
+                    if let Some(effect) = self.notice_click(x, y) {
+                        return vec![effect];
+                    }
+                }
+                MouseEventKind::ScrollDown if on(layout.overview) => {
+                    self.scroll_overview(1);
+                    return Vec::new();
+                }
+                MouseEventKind::ScrollUp if on(layout.overview) => {
+                    self.scroll_overview(-1);
+                    return Vec::new();
+                }
+                _ => {}
+            }
+            if self.overview_full {
                 return Vec::new();
             }
-            if let Some(effect) = self.notice_click(i32::from(mouse.column), i32::from(mouse.row)) {
-                return vec![effect];
-            }
+        }
+        if let Event::Key(key) = event
+            && self.overview_full
+        {
+            return self.overview_key(key);
         }
         if let Event::Key(key) = event
             && self.full_screen
@@ -598,6 +756,7 @@ impl Dashboard {
                 // Opening the details of a row counts as choosing it.
                 self.hold_selection |= self.details.is_some();
             }
+            Action::ToggleOverview => self.toggle_overview(),
             Action::ZoomIn => self.zoom.zoom_in(),
             Action::ZoomOut => self.zoom.zoom_out(),
             Action::List(command) => {
@@ -635,6 +794,7 @@ impl Dashboard {
             paused: self.paused,
             help: self.help,
             about: self.about,
+            overview: self.overview_view(),
             full_screen: self.full_screen.then(|| SearchView {
                 query: &self.query,
                 shown: self.groups.len(),
@@ -648,13 +808,28 @@ impl Dashboard {
         }
     }
 
-    fn layout(&self) -> Layout {
-        Layout::for_mode(self.size.0, self.size.1, self.full_screen)
+    fn view(&self) -> View {
+        if self.overview_full {
+            View::FullScreenOverview
+        } else if self.full_screen {
+            View::FullScreenList
+        } else {
+            View::Dashboard
+        }
     }
 
-    /// Rows the Process List shows at the current screen size.
+    fn layout(&self) -> Layout {
+        Layout::for_view(self.size.0, self.size.1, self.view(), self.overview)
+    }
+
+    /// Rows the Process List shows at the current screen size: on the
+    /// dashboard while the Overview hides it.
     fn visible_rows(&self) -> i64 {
-        self.layout().list_height() as i64
+        let view = match self.view() {
+            View::FullScreenOverview => View::Dashboard,
+            view => view,
+        };
+        Layout::for_view(self.size.0, self.size.1, view, self.overview).list_height() as i64
     }
 }
 
@@ -1075,9 +1250,14 @@ mod tests {
             format!("│ ↑ ↓             Move{}│", " ".repeat(31))
         );
         assert!(
-            cells(14).contains("\\               Choose a theme"),
+            cells(14).contains("Tab             Overview full screen / back"),
             "{}",
             cells(14)
+        );
+        assert!(
+            cells(15).contains("\\               Choose a theme"),
+            "{}",
+            cells(15)
         );
         assert!(
             cells(9).contains("Enter           Process details"),
@@ -1085,11 +1265,11 @@ mod tests {
             cells(9)
         );
         assert!(
-            cells(16).contains(". F1            About vtop2"),
+            cells(17).contains(". F1            About vtop2"),
             "{}",
-            cells(16)
+            cells(17)
         );
-        assert!(cells(19).contains(" Esc  Close"), "{}", cells(19));
+        assert!(cells(20).contains(" Esc  Close"), "{}", cells(20));
         assert!(!text.iter().any(|line| line.contains("Click a header")));
         // Keys don't leak: ↓ doesn't move, ⌫⌫ doesn't kill.
         for code in [KeyCode::Down, KeyCode::Backspace, KeyCode::Backspace] {
@@ -1430,6 +1610,165 @@ mod tests {
         press(&mut dashboard, KeyCode::Esc);
         assert!(dashboard.details.is_none());
         assert!(dashboard.full_screen, "Esc closed Process Details only");
+    }
+
+    fn machine() -> Machine {
+        Machine {
+            hostname: "host".into(),
+            uptime: 90_000,
+            cpu_brand: "Apple M1 Pro".into(),
+            physical_cores: Some(10),
+            threads: 10,
+            memory_total: 16 << 30,
+            temperatures: (0..40).map(|i| (format!("tdie{i}"), 40.0)).collect(),
+            ..Machine::default()
+        }
+    }
+
+    fn with_overview(cols: u16, rows: u16) -> Dashboard {
+        let mut dashboard = Dashboard::new("parallax", true, (cols, rows)).with_overview();
+        dashboard.set_machine(machine());
+        dashboard.tick(None, None, Some(&listed(&["a", "b"])));
+        dashboard
+    }
+
+    fn wheel(dashboard: &mut Dashboard, kind: MouseEventKind, column: u16, row: u16) {
+        dashboard.handle_event(Event::Mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+
+    #[test]
+    fn the_overview_takes_the_right_half_of_the_cpu_charts_row() {
+        let dashboard = with_overview(80, 24);
+        let layout = dashboard.layout();
+        assert_eq!(layout.cpu_width, 40);
+        assert_eq!(layout.overview, Some((40, 1, 40, 12)));
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(text[1].starts_with("┌─ CPU Usage "), "{}", text[1]);
+        assert!(text[1][text[1].char_indices().nth(40).unwrap().0..].starts_with("┌─ Overview ─"));
+        assert!(text[1].ends_with("[□]─┐"), "{}", text[1]);
+        assert!(
+            text[2].ends_with("│ Uptime    1d 01:00                   │"),
+            "{}",
+            text[2]
+        );
+        assert!(text[7].contains(" Processes 2 "), "{}", text[7]);
+    }
+
+    #[test]
+    fn a_small_screen_or_no_overview_is_vtops_layout() {
+        assert_eq!(with_overview(63, 24).layout().overview, None);
+        assert_eq!(with_overview(80, 11).layout().overview, None);
+        assert_eq!(
+            with_overview(64, 12).layout().overview,
+            Some((32, 1, 32, 6))
+        );
+        let plain = Dashboard::new("parallax", true, (80, 24));
+        assert_eq!(plain.layout(), Layout::new(80, 24));
+    }
+
+    #[test]
+    fn tab_fills_the_screen_with_the_overview_and_esc_goes_back() {
+        let mut dashboard = with_overview(80, 24);
+        press(&mut dashboard, KeyCode::Tab);
+        assert!(dashboard.overview_full);
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(text[1].starts_with("┌─ Overview ─"), "{}", text[1]);
+        assert!(text[1].ends_with("[_]─┐"), "{}", text[1]);
+        assert!(text[2].starts_with("│ System"), "{}", text[2]);
+        assert!(text[23].starts_with("  Esc Back"), "{}", text[23]);
+        assert!(!text.iter().any(|l| l.contains("Process List")));
+        assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![]);
+        assert!(!dashboard.overview_full);
+        press(&mut dashboard, KeyCode::Tab);
+        press(&mut dashboard, KeyCode::Tab);
+        assert!(!dashboard.overview_full);
+        // A small screen has no room beside the CPU Chart, but full screen.
+        let mut small = with_overview(60, 20);
+        press(&mut small, KeyCode::Tab);
+        assert!(small.overview_full);
+    }
+
+    #[test]
+    fn the_full_screen_overview_keeps_the_process_list_out_of_reach() {
+        let mut dashboard = with_overview(80, 24);
+        press(&mut dashboard, KeyCode::Tab);
+        for code in [
+            KeyCode::Backspace,
+            KeyCode::Backspace,
+            KeyCode::Enter,
+            KeyCode::Char('['),
+            KeyCode::Char('|'),
+        ] {
+            assert_eq!(press(&mut dashboard, code), vec![]);
+        }
+        assert!(dashboard.details.is_none() && !dashboard.paused);
+        press(&mut dashboard, KeyCode::Char('?'));
+        assert!(dashboard.help);
+        press(&mut dashboard, KeyCode::Esc);
+        assert!(!dashboard.help && dashboard.overview_full);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('q')),
+            vec![Effect::Quit]
+        );
+    }
+
+    #[test]
+    fn tab_goes_from_the_full_screen_list_to_the_overview() {
+        let mut dashboard = with_overview(80, 24);
+        dashboard.toggle_full_screen();
+        press(&mut dashboard, KeyCode::Tab);
+        assert!(dashboard.overview_full && !dashboard.full_screen);
+        // The overview icon goes back too.
+        click(&mut dashboard, 77, 1);
+        assert!(!dashboard.overview_full);
+        click(&mut dashboard, 77, 1);
+        assert!(dashboard.overview_full);
+    }
+
+    #[test]
+    fn tab_does_nothing_when_the_overview_is_turned_off() {
+        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
+        press(&mut dashboard, KeyCode::Tab);
+        assert!(!dashboard.overview_full);
+    }
+
+    #[test]
+    fn the_wheel_and_arrows_scroll_the_overview_within_its_lines() {
+        let mut dashboard = with_overview(80, 24);
+        wheel(&mut dashboard, MouseEventKind::ScrollDown, 50, 5);
+        assert_eq!(dashboard.overview_scroll, 0); // 7 lines fit in 10 rows
+        wheel(&mut dashboard, MouseEventKind::ScrollDown, 10, 5);
+        assert_eq!(dashboard.overview_scroll, 0); // over the CPU Chart
+        press(&mut dashboard, KeyCode::Tab);
+        press(&mut dashboard, KeyCode::Down);
+        assert_eq!(dashboard.overview_scroll, 1);
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(text[2].ends_with("▲"), "{}", text[2]);
+        assert!(text[21].ends_with("▼"), "{}", text[21]);
+        press(&mut dashboard, KeyCode::End);
+        let end = dashboard.overview_scroll;
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(text[21].ends_with("│"), "{}", text[21]);
+        press(&mut dashboard, KeyCode::Down);
+        assert_eq!(dashboard.overview_scroll, end);
+        wheel(&mut dashboard, MouseEventKind::ScrollUp, 10, 5);
+        assert_eq!(dashboard.overview_scroll, end - 1);
+        press(&mut dashboard, KeyCode::Home);
+        assert_eq!(dashboard.overview_scroll, 0);
+    }
+
+    #[test]
+    fn pause_does_not_freeze_the_overview() {
+        let mut dashboard = with_overview(80, 24);
+        press(&mut dashboard, KeyCode::Char('|'));
+        dashboard.tick(None, None, Some(&listed(&["a", "b", "c"])));
+        assert_eq!(dashboard.overview_view().unwrap().processes, 3);
+        assert_eq!(dashboard.all_groups.len(), 2);
     }
 }
 

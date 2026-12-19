@@ -116,6 +116,7 @@ vtop2 [OPTIONS]
       --quit-after <seconds>         Quit after the given number of seconds (0 = never)
       --update-interval <milliseconds> Milliseconds between screen updates (default: 300)
       --no-update-check              Do not check for a new version
+      --no-overview                  Hide the Overview and show vtop's layout
   -V, --version                      Print version
   -h, --help                         Print help
 ```
@@ -162,6 +163,7 @@ check_updates = false
 | `⌫⌫` (or `Delete` twice) | Kill all processes in the selected group   |
 | `\|`                | Pause / resume the process list (shows `❚❚`)    |
 | `-` / `+`           | Zoom the charts out / in                        |
+| `Tab`               | Fill the screen with the Overview, or go back   |
 | `\`                 | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
 | `?`                 | Show every key                                  |
 | `.`, `F1`           | About vtop2: version, author, license, website (full screen list: `F1` only) |
@@ -180,6 +182,29 @@ names starting with or containing what you type come first). `⌫` edits the
 search, `Esc` clears it, and `Esc` on an empty search, or clicking `[_]`, goes
 back. Moving, `Enter` details, `⌫⌫` / `Delete` twice (with an empty search),
 sorting and pause work as usual; `q` is typed into the search.
+
+### Overview
+
+Beside the CPU chart, the Overview describes the machine: uptime, CPU model
+and cores, CPU temperature, memory and swap, the number of processes, and how
+full each physical disk is (disk images such as mounted `.dmg` files are left
+out). Scroll it with the mouse wheel when it has more lines than fit. A terminal narrower than 64 columns or lower than 12 rows has
+no room for it, and the CPU chart then fills the top row as in vtop.
+
+Press `Tab`, or click `[□]` at its top right, to fill the screen with it. It
+then also shows the operating system, kernel, boot time, logged-in users (where
+the system records them), CPU frequency, every temperature sensor, each disk's
+file system and read/write speed, and each network interface's addresses. Arrows and paging keys scroll
+it, and `Tab`, `Esc` or `[_]` go back.
+
+Disk sizes are decimal (1 GB = 10⁹ bytes) and memory sizes binary, labelled
+as macOS and GNOME label them. To hide the Overview for one run, use
+`vtop2 --no-overview`. To hide it for good, add this line to
+`~/.config/vtop2/config.toml`:
+
+```toml
+overview = false
+```
 
 ## Themes
 
@@ -234,6 +259,8 @@ vtop2 matches vtop's screen, with these deliberate changes:
   `?` shows help, `|` pauses the process list, `Enter` shows process details,
   any column can be sorted, and the process list can fill the screen with a
   fuzzy search.
+- The Overview, beside the CPU chart, describes the machine and its disks
+  (`--no-overview` restores vtop's layout).
 - The seti and certs themes draw grey borders; vtop's black ones vanished on
   dark terminals.
 
