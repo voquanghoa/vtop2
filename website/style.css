@@ -190,10 +190,11 @@ td:last-child { color: var(--muted); }
 #themes .window { margin: 28px auto 0; max-width: 880px; }
 
 /* Listed on: a card for each site, the awesome lists as a quiet line. */
-.listings { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 40px; }
+.listings { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 40px; }
 .listing {
   --hue: 124, 58, 237;
   position: relative;
+  flex: 0 1 300px;
   display: flex;
   flex-direction: column;
   padding: 26px 24px 22px;
@@ -215,6 +216,7 @@ td:last-child { color: var(--muted); }
 .listing:nth-child(2) { --hue: 13, 148, 136; }
 .listing:nth-child(3) { --hue: 219, 39, 119; }
 .listing:nth-child(4) { --hue: 217, 119, 6; }
+.listing:nth-child(5) { --hue: 37, 99, 235; }
 .listing:hover {
   text-decoration: none;
   transform: translateY(-4px);
@@ -223,7 +225,7 @@ td:last-child { color: var(--muted); }
 }
 .listing-name { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; color: rgb(var(--hue)); }
 .listing-what { margin-top: 6px; color: var(--muted); font-size: 15px; }
-.listing-site { margin-top: 18px; font: 13px var(--mono); color: var(--muted); }
+.listing-site { margin-top: 18px; white-space: nowrap; font: 13px var(--mono); color: var(--muted); }
 .listing-site::after { content: " ↗"; color: rgb(var(--hue)); }
 .also { margin-top: 28px; text-align: center; color: var(--muted); font-size: 14px; }
 .also a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
@@ -262,6 +264,7 @@ footer p + p { margin-top: 8px; }
 [data-mode="dark"] .listing:nth-child(2) { --hue: 94, 234, 212; }
 [data-mode="dark"] .listing:nth-child(3) { --hue: 244, 114, 182; }
 [data-mode="dark"] .listing:nth-child(4) { --hue: 251, 191, 36; }
+[data-mode="dark"] .listing:nth-child(5) { --hue: 96, 165, 250; }
 [data-mode="dark"] .command pre::before { color: #5eead4; }
 
 @media (max-width: 560px) {
