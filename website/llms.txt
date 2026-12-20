@@ -30,3 +30,12 @@ vtop2 is a ground-up Rust rewrite of vtop, a Node.js tool by James Hall that has
 - [Source code and README](https://github.com/voquanghoa/vtop2): documentation, issues and license.
 - [Releases](https://github.com/voquanghoa/vtop2/releases): archives for macOS and Linux, with checksums.
 - [Original vtop](https://github.com/MrRio/vtop): the project that inspired vtop2.
+
+## Listed on
+
+- [Build in Public](https://buildinpublic.com/x/voquanghoa/vtop2)
+- [BuildersWave](https://builderswave.com/product/vtop2)
+- [crates.io](https://crates.io/crates/vtop2)
+- [Unikorn](https://unikorn.vn/p/vtop2)
+- [awesome-rust-apps](https://github.com/jaywcjlove/awesome-rust-apps)
+- [awesome-rust](https://github.com/awesome-rust-com/awesome-rust)
