@@ -44,7 +44,7 @@
         "@type": "SoftwareApplication",
         "@id": "https://vtop2.teknova.com.vn/#software",
         "name": "vtop2",
-        "description": "A free, open-source graphical activity monitor for the terminal. It shows CPU and memory charts and a process list. Written in Rust.",
+        "description": "A free, open-source graphical activity monitor for the terminal. It shows CPU and memory charts, an overview of the system and a process list. Written in Rust.",
         "url": "https://vtop2.teknova.com.vn/",
         "image": "https://vtop2.teknova.com.vn/assets/logo.png",
         "applicationCategory": "DeveloperApplication",
@@ -138,7 +138,7 @@
       <p class="meta">macOS &amp; Linux · MIT License</p>
       <figure class="window">
         <img src="assets/demo.gif" width="1220" height="832"
-             alt="vtop2 showing CPU and memory charts and the process list, then switching colour themes">
+             alt="vtop2 moving through its panels: the process list, the Overview in full screen, the zoomed CPU chart, then previewing colour themes">
       </figure>
     </section>
 
@@ -148,15 +148,15 @@
         <div class="grid">
           <article>
             <h3>Live charts</h3>
-            <p>CPU and memory history drawn with Braille dots. Zoom in for detail or out for the trend.</p>
+            <p>CPU and memory history drawn with Braille dots. Zoom each chart in for detail or out for the trend. vtop2 remembers the zoom.</p>
+          </article>
+          <article>
+            <h3>Overview</h3>
+            <p>Uptime, CPU, temperature, memory and how full each disk is. In full screen, it adds every sensor, disk speeds and network addresses.</p>
           </article>
           <article>
             <h3>Grouped processes</h3>
-            <p>Processes with the same name share one row, so you see what each app really uses. Sort by any column.</p>
-          </article>
-          <article>
-            <h3>Find and search</h3>
-            <p>Type a letter to jump to a process. In full screen, fuzzy search narrows the list as you type.</p>
+            <p>Processes with the same name share one row, so you see what each app really uses. Sort by any column. Type to find a process; in full screen, fuzzy search narrows the list.</p>
           </article>
           <article>
             <h3>Stop a runaway app</h3>
@@ -167,8 +167,8 @@
             <p>Preview each theme live, keep the one you like, and vtop2 remembers it.</p>
           </article>
           <article>
-            <h3>Keyboard and mouse</h3>
-            <p>Use simple keys, or click and scroll. Press <kbd>?</kbd> at any time to see every shortcut.</p>
+            <h3>One panel at a time</h3>
+            <p>Keys act on the focused panel. Move with <kbd>Tab</kbd>, the arrows or a click, and press <kbd>Space</kbd> to fill the screen with it. Press <kbd>?</kbd> to see every shortcut.</p>
           </article>
         </div>
       </div>
@@ -223,12 +223,14 @@
         <h2>Basic shortcuts</h2>
         <table>
           <tbody>
-            <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Move through the process list</td></tr>
+            <tr><td><kbd>Tab</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Focus another panel</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>Fill the screen with the focused panel, or go back</td></tr>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Move through the process list, or scroll the Overview</td></tr>
             <tr><td><kbd>Enter</kbd></td><td>Show process details</td></tr>
-            <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Sort by CPU or memory</td></tr>
+            <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>Sort the process list by another column</td></tr>
             <tr><td><kbd>⌫</kbd> <kbd>⌫</kbd></td><td>Kill the selected process group</td></tr>
             <tr><td><kbd>|</kbd></td><td>Pause or resume the list</td></tr>
-            <tr><td><kbd>-</kbd> <kbd>+</kbd></td><td>Zoom the charts</td></tr>
+            <tr><td><kbd>-</kbd> <kbd>+</kbd> <kbd>0</kbd></td><td>Zoom the focused chart out, in, or back</td></tr>
             <tr><td><kbd>\</kbd></td><td>Choose a theme</td></tr>
             <tr><td><kbd>?</kbd></td><td>Show all shortcuts</td></tr>
             <tr><td><kbd>.</kbd></td><td>About vtop2</td></tr>
@@ -245,19 +247,19 @@
         <div class="theme-list" role="group" aria-label="Theme preview">
           <button type="button" data-theme="parallax" aria-pressed="true">parallax</button>
           <button type="button" data-theme="acid" aria-pressed="false">acid</button>
-          <button type="button" data-theme="becca" aria-pressed="false">becca</button>
+          <button type="button" data-theme="blueprint" aria-pressed="false">blueprint</button>
           <button type="button" data-theme="brew" aria-pressed="false">brew</button>
-          <button type="button" data-theme="certs" aria-pressed="false">certs</button>
-          <button type="button" data-theme="dark" aria-pressed="false">dark</button>
-          <button type="button" data-theme="gooey" aria-pressed="false">gooey</button>
-          <button type="button" data-theme="gruvbox" aria-pressed="false">gruvbox</button>
-          <button type="button" data-theme="monokai" aria-pressed="false">monokai</button>
-          <button type="button" data-theme="nord" aria-pressed="false">nord</button>
-          <button type="button" data-theme="seti" aria-pressed="false">seti</button>
-          <button type="button" data-theme="wizard" aria-pressed="false">wizard</button>
+          <button type="button" data-theme="candy" aria-pressed="false">candy</button>
+          <button type="button" data-theme="champagne" aria-pressed="false">champagne</button>
+          <button type="button" data-theme="citrus" aria-pressed="false">citrus</button>
+          <button type="button" data-theme="deep-sea" aria-pressed="false">deep-sea</button>
+          <button type="button" data-theme="emerald" aria-pressed="false">emerald</button>
+          <button type="button" data-theme="matrix" aria-pressed="false">matrix</button>
+          <button type="button" data-theme="prism" aria-pressed="false">prism</button>
+          <button type="button" data-theme="synthwave" aria-pressed="false">synthwave</button>
         </div>
         <figure class="window">
-          <img id="theme-shot" src="assets/themes/parallax.png" width="960" height="612" loading="lazy"
+          <img id="theme-shot" src="assets/themes/parallax.png" width="990" height="626" loading="lazy"
                alt="vtop2 with the parallax theme">
         </figure>
       </div>

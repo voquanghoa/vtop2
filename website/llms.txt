@@ -8,9 +8,11 @@ vtop2 is a ground-up Rust rewrite of vtop, a Node.js tool by James Hall that has
 
 - Platforms: macOS, and Linux (x86_64 and aarch64).
 - Language: Rust. License: MIT.
-- Charts: CPU usage and memory usage, drawn with Braille dots, with zoom.
+- Charts: CPU usage and memory usage, drawn with Braille dots. Each chart has its own zoom, which vtop2 remembers.
+- Overview: uptime, CPU, temperature, memory, swap and how full each disk is. In full screen, it adds the OS, every sensor, disk speeds and network addresses.
 - Process list: grouped by command name, sortable by any column, with type-to-find, fuzzy search in full screen, and pause.
 - Kill every process in the selected group with two presses of the Backspace key.
+- Keys act on the focused panel. `Tab`, the arrow keys or a click move the focus. `Space` fills the screen with the focused panel.
 - 29 colour themes, previewed live. vtop2 remembers the chosen theme.
 - Keyboard and mouse support. Press `?` to see every shortcut. Press `q` to quit.
 
