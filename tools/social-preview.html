@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  The image shown when a link to vtop2 is shared: docs/social-preview.png,
+  copied to website/assets/social-preview.png. It shows
+  docs/themes/parallax.png; after a new screenshot, render it again:
+
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+        --force-device-scale-factor=1 --window-size=1280,640 --hide-scrollbars \
+        --screenshot="$PWD/docs/social-preview.png" "file://$PWD/tools/social-preview.html"
+    cp docs/social-preview.png website/assets/social-preview.png
+-->
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0; width: 1280px; height: 640px; overflow: hidden; position: relative;
+    background: #141416; color: #f2f2f5;
+    font-family: -apple-system, "Helvetica Neue", sans-serif;
+  }
+  .bar { position: absolute; left: 0; top: 0; width: 100%; height: 6px; background: #a537fd; }
+  .text { position: absolute; left: 66px; top: 92px; width: 420px; }
+  h1 { margin: 0; font-size: 112px; font-weight: 800; letter-spacing: -3px; color: #a537fd; line-height: 1; }
+  .tagline { margin: 30px 0 0; font-size: 31px; line-height: 1.3; }
+  .points { margin: 34px 0 0; font-size: 22px; line-height: 1.45; color: #2dd4bf; }
+  .install {
+    margin-top: 44px; padding: 18px 20px; border-radius: 10px;
+    background: #1d1d22; border: 1px solid #2e2e36;
+    font: 17px/1.6 Menlo, monospace; color: #e4e4ea;
+  }
+  .install b { color: #2dd4bf; font-weight: normal; }
+  .window {
+    position: absolute; left: 508px; top: 80px; width: 728px;
+    padding: 12px; border-radius: 12px; background: #1e1e1e;
+    border: 1px solid #3a3a42; box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+  }
+  .window img { display: block; width: 100%; }
+</style>
+<div class="bar"></div>
+<div class="text">
+  <h1>vtop2</h1>
+  <p class="tagline">A graphical activity<br>monitor for your terminal</p>
+  <p class="points">CPU &amp; memory charts · Overview<br>Process list · 29 themes<br>Written in Rust · macOS &amp; Linux</p>
+  <div class="install"><b>$</b> brew install<br>&nbsp;&nbsp;voquanghoa/tap/vtop2</div>
+</div>
+<div class="window"><img src="../docs/themes/parallax.png" alt=""></div>
