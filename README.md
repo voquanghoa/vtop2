@@ -24,13 +24,20 @@ A graphical activity monitor for the command line, written in Rust.
 
 ## Features
 
-- Braille-dot charts of **CPU usage** and **memory usage**, with zoom
+- Braille-dot charts of **CPU usage** and **memory usage**, each with its own
+  zoom, kept for the next run
+- **Overview** beside the CPU chart: uptime, CPU, temperature, memory, swap
+  and how full each disk is; full screen adds the OS, every sensor, disk
+  speeds and network addresses
 - **Process list** grouped by command name, sortable by any column, with
-  type-to-find and pause
+  type-to-find, fuzzy search in full screen, and pause
 - Kill every process in a group with two keystrokes (`⌫⌫`)
+- Keys act on the **focused panel**: move between panels with `Tab` or the
+  arrows, and fill the screen with one with `Space`
 - Load average and a clock in the header
 - 29 colour themes: twelve ported from vtop and 17 of vtop2's own
-- Mouse support (click and scroll in the process list)
+- Mouse support (click a panel to focus it, click and scroll in the process
+  list)
 
 Supported platforms: **Linux** and **macOS**.
 

@@ -5,9 +5,11 @@ Choose one with `vtop2 --theme <name>`, or press `\` while vtop2 runs to open th
 Applying a theme in the picker saves it for the next start. `parallax` is the
 default. See the [README](../README.md#themes) for details.
 
-The screenshots show each of vtop's themes at 120 × 34 characters. They were taken on
-macOS with `--update-interval 100`, after 8 seconds of running. The hostname in
-the header is replaced with `localhost`.
+The screenshots show each theme at 120 × 34 characters, with the Overview
+beside the CPU Chart and the Process List as the Focused Panel. They were
+taken on macOS with `--update-interval 100`, after 8 seconds of running.
+
+## vtop's themes
 
 | Theme | |
 | ----- | - |
@@ -24,77 +26,144 @@ the header is replaced with `localhost`.
 | [`seti`](#seti) | `vtop2 --theme seti` |
 | [`wizard`](#wizard) | `vtop2 --theme wizard` |
 
-## acid
+### acid
 
-![The acid theme](https://vtop2.teknova.com.vn/assets/themes/acid.png)
+![The acid theme](themes/acid.png)
 
-## becca
+### becca
 
-![The becca theme](https://vtop2.teknova.com.vn/assets/themes/becca.png)
+![The becca theme](themes/becca.png)
 
-## brew
+### brew
 
-![The brew theme](https://vtop2.teknova.com.vn/assets/themes/brew.png)
+![The brew theme](themes/brew.png)
 
-## certs
+### certs
 
-![The certs theme](https://vtop2.teknova.com.vn/assets/themes/certs.png)
+![The certs theme](themes/certs.png)
 
-## dark
+### dark
 
-![The dark theme](https://vtop2.teknova.com.vn/assets/themes/dark.png)
+![The dark theme](themes/dark.png)
 
-## gooey
+### gooey
 
-![The gooey theme](https://vtop2.teknova.com.vn/assets/themes/gooey.png)
+![The gooey theme](themes/gooey.png)
 
-## gruvbox
+### gruvbox
 
-![The gruvbox theme](https://vtop2.teknova.com.vn/assets/themes/gruvbox.png)
+![The gruvbox theme](themes/gruvbox.png)
 
-## monokai
+### monokai
 
-![The monokai theme](https://vtop2.teknova.com.vn/assets/themes/monokai.png)
+![The monokai theme](themes/monokai.png)
 
-## nord
+### nord
 
-![The nord theme](https://vtop2.teknova.com.vn/assets/themes/nord.png)
+![The nord theme](themes/nord.png)
 
-## parallax
+### parallax
 
-![The parallax theme](https://vtop2.teknova.com.vn/assets/themes/parallax.png)
+![The parallax theme](themes/parallax.png)
 
-## seti
+### seti
 
-![The seti theme](https://vtop2.teknova.com.vn/assets/themes/seti.png)
+![The seti theme](themes/seti.png)
 
-## wizard
+### wizard
 
-![The wizard theme](https://vtop2.teknova.com.vn/assets/themes/wizard.png)
+![The wizard theme](themes/wizard.png)
 
 ## vtop2's own themes
 
-These were added in vtop2. Screenshots will follow; until then, try one with
-`vtop2 --theme <name>` or preview them all with `\`. Their colours avoid exact
-xterm-256 values, which blessed would turn into one of the 8 basic colours
+These were added in vtop2. Their colours avoid exact xterm-256 values, which
+blessed would turn into one of the 8 basic colours
 ([ADR 0004](adr/0004-emulate-blessed-256-colour-rounding.md)).
 
 | Theme | Style | |
 | ----- | ----- | - |
-| `amber` | Retro / playful | A 1980s amber CRT terminal. |
-| `blueprint` | Retro / playful | Engineering drawing: white ink on blueprint blue. |
-| `candy` | Colourful | Pastel sweets: bubblegum, sky and lemon. |
-| `champagne` | Fancy | Black-tie gold: gold dots and a gold selection bar. |
-| `citrus` | Colourful | Lemon, lime and orange. Loud on purpose. |
-| `deep-sea` | Retro / playful | Bioluminescent cyan in the abyss. |
-| `emerald` | Fancy | Jewel green framed in gold. |
-| `matrix` | Retro / playful | Green phosphor rain on a black list. |
-| `mono` | Understated | No colour at all: the terminal's own foreground and a neutral grey selection. Works on any background. |
-| `prism` | Colourful | Every part a different colour of the spectrum. |
-| `rose-gold` | Fancy | Blush pink and copper. |
-| `sage` | Understated | Muted greens, easy on the eyes for long sessions. |
-| `sandstone` | Understated | Warm beige and clay, like a desert at dusk. |
-| `slate` | Understated | Cool blue-grey, calm and corporate. |
-| `synthwave` | Colourful | Neon pink and cyan on a retro grid. |
-| `tropical` | Colourful | Mango, lagoon and hibiscus. |
-| `velvet` | Fancy | Wine, plum and orchid. |
+| [`amber`](#amber) | Retro / playful | A 1980s amber CRT terminal. |
+| [`blueprint`](#blueprint) | Retro / playful | Engineering drawing: white ink on blueprint blue. |
+| [`candy`](#candy) | Colourful | Pastel sweets: bubblegum, sky and lemon. |
+| [`champagne`](#champagne) | Fancy | Black-tie gold: gold dots and a gold selection bar. |
+| [`citrus`](#citrus) | Colourful | Lemon, lime and orange. Loud on purpose. |
+| [`deep-sea`](#deep-sea) | Retro / playful | Bioluminescent cyan in the abyss. |
+| [`emerald`](#emerald) | Fancy | Jewel green framed in gold. |
+| [`matrix`](#matrix) | Retro / playful | Green phosphor rain on a black list. |
+| [`mono`](#mono) | Understated | No colour at all: the terminal's own foreground and a neutral grey selection. Works on any background. |
+| [`prism`](#prism) | Colourful | Every part a different colour of the spectrum. |
+| [`rose-gold`](#rose-gold) | Fancy | Blush pink and copper. |
+| [`sage`](#sage) | Understated | Muted greens, easy on the eyes for long sessions. |
+| [`sandstone`](#sandstone) | Understated | Warm beige and clay, like a desert at dusk. |
+| [`slate`](#slate) | Understated | Cool blue-grey, calm and corporate. |
+| [`synthwave`](#synthwave) | Colourful | Neon pink and cyan on a retro grid. |
+| [`tropical`](#tropical) | Colourful | Mango, lagoon and hibiscus. |
+| [`velvet`](#velvet) | Fancy | Wine, plum and orchid. |
+
+### amber
+
+![The amber theme](themes/amber.png)
+
+### blueprint
+
+![The blueprint theme](themes/blueprint.png)
+
+### candy
+
+![The candy theme](themes/candy.png)
+
+### champagne
+
+![The champagne theme](themes/champagne.png)
+
+### citrus
+
+![The citrus theme](themes/citrus.png)
+
+### deep-sea
+
+![The deep-sea theme](themes/deep-sea.png)
+
+### emerald
+
+![The emerald theme](themes/emerald.png)
+
+### matrix
+
+![The matrix theme](themes/matrix.png)
+
+### mono
+
+![The mono theme](themes/mono.png)
+
+### prism
+
+![The prism theme](themes/prism.png)
+
+### rose-gold
+
+![The rose-gold theme](themes/rose-gold.png)
+
+### sage
+
+![The sage theme](themes/sage.png)
+
+### sandstone
+
+![The sandstone theme](themes/sandstone.png)
+
+### slate
+
+![The slate theme](themes/slate.png)
+
+### synthwave
+
+![The synthwave theme](themes/synthwave.png)
+
+### tropical
+
+![The tropical theme](themes/tropical.png)
+
+### velvet
+
+![The velvet theme](themes/velvet.png)
