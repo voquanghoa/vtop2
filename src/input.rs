@@ -2,13 +2,17 @@
 //!
 //! vtop2's own key map (docs/adr/0009-own-key-bindings.md): arrows and
 //! paging keys move, punctuation and `⌫` act, and letters and digits find a
-//! process by its first character.
+//! process by its first character. These are the Process List's keys; the
+//! Dashboard sends a key here only when the Process List is the Focused
+//! Panel, or when the key works in every Panel
+//! (docs/adr/0013-keys-act-on-the-focused-panel.md).
 
 use ratatui::crossterm::event::{
     KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 
 use crate::sensors::SortOrder;
+use crate::ui::Direction;
 
 /// What a key or mouse event asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,8 +27,6 @@ pub enum Action {
     /// A click on the Process List's header row, this many characters from
     /// the left of the table.
     HeaderClick(i32),
-    ZoomIn,
-    ZoomOut,
     List(ListCommand),
     /// Select the next Process Group whose name starts with this character.
     Find(char),
@@ -38,8 +40,13 @@ pub enum Action {
     Update,
     /// Enter: Process Details for the selected Process Group.
     OpenDetails,
-    /// Tab: fill the screen with the Overview, or go back.
-    ToggleOverview,
+    /// Tab / Shift+Tab: focus the next / previous Panel.
+    FocusNext,
+    FocusPrevious,
+    /// An arrow the Focused Panel does not use: focus the Panel beside it.
+    MoveFocus(Direction),
+    /// Space: Full Screen for the Focused Panel, or back.
+    ToggleFullScreen,
 }
 
 /// Process List movements.
@@ -93,21 +100,23 @@ impl Input {
             KeyCode::Esc | KeyCode::Char('q' | 'Q') => Action::Quit,
             KeyCode::Up => Action::List(ListCommand::Move(-1)),
             KeyCode::Down => Action::List(ListCommand::Move(1)),
-            KeyCode::Left | KeyCode::Home => Action::List(ListCommand::First),
-            KeyCode::Right | KeyCode::End => Action::List(ListCommand::Last),
+            KeyCode::Home => Action::List(ListCommand::First),
+            KeyCode::End => Action::List(ListCommand::Last),
+            KeyCode::Left => Action::MoveFocus(Direction::Left),
+            KeyCode::Right => Action::MoveFocus(Direction::Right),
             KeyCode::PageUp => Action::List(ListCommand::PageUp),
             KeyCode::PageDown => Action::List(ListCommand::PageDown),
             KeyCode::Char('[') => Action::Sort(SortOrder::CPU),
             KeyCode::Char(']') => Action::Sort(SortOrder::MEMORY),
-            KeyCode::Char('+' | '=') => Action::ZoomIn,
-            KeyCode::Char('-') => Action::ZoomOut,
             KeyCode::Char('\\') => Action::OpenThemePicker,
             KeyCode::Char('|') => Action::TogglePause,
             KeyCode::Char('?') => Action::OpenHelp,
             KeyCode::Char('.') | KeyCode::F(1) => Action::OpenAbout,
             KeyCode::Char('!') => Action::Update,
             KeyCode::Enter => Action::OpenDetails,
-            KeyCode::Tab => Action::ToggleOverview,
+            KeyCode::Tab => Action::FocusNext,
+            KeyCode::BackTab => Action::FocusPrevious,
+            KeyCode::Char(' ') => Action::ToggleFullScreen,
             KeyCode::Char(c) if c.is_alphanumeric() => Action::Find(c),
             _ => return Vec::new(),
         };
@@ -208,9 +217,7 @@ mod tests {
         let list = |c| vec![Action::List(c)];
         assert_eq!(key(&mut input, KeyCode::Up), list(ListCommand::Move(-1)));
         assert_eq!(key(&mut input, KeyCode::Down), list(ListCommand::Move(1)));
-        assert_eq!(key(&mut input, KeyCode::Left), list(ListCommand::First));
         assert_eq!(key(&mut input, KeyCode::Home), list(ListCommand::First));
-        assert_eq!(key(&mut input, KeyCode::Right), list(ListCommand::Last));
         assert_eq!(key(&mut input, KeyCode::End), list(ListCommand::Last));
         assert_eq!(key(&mut input, KeyCode::PageUp), list(ListCommand::PageUp));
         assert_eq!(
@@ -229,15 +236,33 @@ mod tests {
         let mut input = Input::default();
         assert_eq!(ch(&mut input, '['), vec![Action::Sort(SortOrder::CPU)]);
         assert_eq!(ch(&mut input, ']'), vec![Action::Sort(SortOrder::MEMORY)]);
-        assert_eq!(ch(&mut input, '+'), vec![Action::ZoomIn]);
-        assert_eq!(ch(&mut input, '='), vec![Action::ZoomIn]);
-        assert_eq!(ch(&mut input, '-'), vec![Action::ZoomOut]);
         assert_eq!(ch(&mut input, '\\'), vec![Action::OpenThemePicker]);
         assert_eq!(ch(&mut input, '|'), vec![Action::TogglePause]);
         assert_eq!(ch(&mut input, '?'), vec![Action::OpenHelp]);
         assert_eq!(ch(&mut input, '.'), vec![Action::OpenAbout]);
         assert_eq!(key(&mut input, KeyCode::F(1)), vec![Action::OpenAbout]);
         assert_eq!(key(&mut input, KeyCode::Enter), vec![Action::OpenDetails]);
+        // Zooming belongs to a focused chart: the Dashboard handles it.
+        assert_eq!(ch(&mut input, '+'), vec![]);
+    }
+
+    #[test]
+    fn panel_keys() {
+        let mut input = Input::default();
+        assert_eq!(key(&mut input, KeyCode::Tab), vec![Action::FocusNext]);
+        assert_eq!(
+            key(&mut input, KeyCode::BackTab),
+            vec![Action::FocusPrevious]
+        );
+        assert_eq!(
+            key(&mut input, KeyCode::Left),
+            vec![Action::MoveFocus(Direction::Left)]
+        );
+        assert_eq!(
+            key(&mut input, KeyCode::Right),
+            vec![Action::MoveFocus(Direction::Right)]
+        );
+        assert_eq!(ch(&mut input, ' '), vec![Action::ToggleFullScreen]);
     }
 
     #[test]
@@ -248,7 +273,6 @@ mod tests {
         assert_eq!(ch(&mut input, '7'), vec![Action::Find('7')]);
         assert_eq!(ch(&mut input, 't'), vec![Action::Find('t')]);
         assert_eq!(ch(&mut input, 'q'), vec![Action::Quit]);
-        assert_eq!(ch(&mut input, ' '), vec![]);
     }
 
     #[test]

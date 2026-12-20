@@ -150,10 +150,29 @@ check_updates = false
 
 ## Keyboard shortcuts
 
+Keys act on one panel at a time: the focused panel, drawn with a heavy border
+in the chart colour. The process list has the focus when vtop2 starts. The
+Footer lists the keys of the focused panel.
+
+**Every panel**
+
+| Key                 | Action                                          |
+| ------------------- | ----------------------------------------------- |
+| `Tab` / `Shift+Tab` | Focus the next / previous panel                 |
+| `←` `↑` `↓` `→`     | Focus the panel beside, when the arrow has nothing left to do in the focused panel (for example `↑` on the first row of the process list) |
+| `Space`             | Fill the screen with the focused panel, or go back (not the charts yet) |
+| `\`                 | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
+| `?`                 | Show every key                                  |
+| `.`, `F1`           | About vtop2: version, author, license, website (full screen list: `F1` only) |
+| `!`                 | Update, when the Footer offers a new version    |
+| `q`, `Esc`, `Ctrl+C` | Quit                                           |
+
+**Process list**
+
 | Key                 | Action                                          |
 | ------------------- | ----------------------------------------------- |
 | `↑` / `↓`           | Move up / down the process list                 |
-| `←` / `→`, `Home` / `End` | Jump to the top / bottom of the list      |
+| `Home` / `End`      | Jump to the top / bottom of the list            |
 | `PgUp` / `PgDn`     | Move a page up / down                           |
 | `Ctrl+U` / `Ctrl+D` | Move half a page up / down                      |
 | `Ctrl+B` / `Ctrl+F` | Move a page up / down                           |
@@ -162,25 +181,40 @@ check_updates = false
 | `[` / `]`           | Sort by CPU / memory                            |
 | `⌫⌫` (or `Delete` twice) | Kill all processes in the selected group   |
 | `\|`                | Pause / resume the process list (shows `❚❚`)    |
-| `-` / `+`           | Zoom the charts out / in                        |
-| `Tab`               | Fill the screen with the Overview, or go back   |
-| `\`                 | Choose a theme (`↑`/`↓` preview, `Enter` keep, `Esc` cancel) |
-| `?`                 | Show every key                                  |
-| `.`, `F1`           | About vtop2: version, author, license, website (full screen list: `F1` only) |
-| `!`                 | Update, when the Footer offers a new version    |
-| `q`, `Esc`, `Ctrl+C` | Quit                                           |
 
-With a mouse, scroll or click in the process list, and click a column header
-to sort by it (click again to reverse; `▼`/`▲` marks the sorted column).
+**Overview**
+
+| Key                 | Action                                          |
+| ------------------- | ----------------------------------------------- |
+| `↑` / `↓`, `PgUp` / `PgDn`, `Home` / `End` | Scroll                   |
+| `Enter`             | Fill the screen with the Overview               |
+
+**CPU and memory charts**
+
+| Key                 | Action                                          |
+| ------------------- | ----------------------------------------------- |
+| `-` / `+`           | Zoom the focused chart out / in                 |
+| `0`                 | Reset the focused chart's zoom                  |
+
+Each chart keeps its own zoom, saved for the next run in
+`~/.config/vtop2/config.toml` (`cpu_zoom` and `memory_zoom`, in columns per
+sample: `0.125` to `8`).
+
+With a mouse, click a panel to focus it. Scroll or click in the process list,
+and click a column header to sort by it (click again to reverse; `▼`/`▲`
+marks the sorted column). The wheel scrolls the panel under the pointer
+without moving the focus.
 
 ### Full screen process list
 
-Click `[□]` at the top right of the process list to fill the screen with it.
+Press `Space` while the process list has the focus, or click `[□]` at its top
+right, to fill the screen with it.
 It then shows more columns (resident memory, user, start time) and a search
 line: type to filter the list fuzzily (`gch` finds "Google Chrome Helper";
-names starting with or containing what you type come first). `⌫` edits the
-search, `Esc` clears it, and `Esc` on an empty search, or clicking `[_]`, goes
-back. Moving, `Enter` details, `⌫⌫` / `Delete` twice (with an empty search),
+names starting with or containing what you type come first; spaces do not
+matter, so `googlechrome` finds it too). `⌫` edits the search, `Esc` clears
+it, and `Space`, `Esc` on an empty search, or clicking `[_]` goes back. `Tab`
+and the arrows do not change panel here. Moving, `Enter` details, `⌫⌫` / `Delete` twice (with an empty search),
 sorting and pause work as usual; `q` is typed into the search.
 
 ### Overview
@@ -188,14 +222,17 @@ sorting and pause work as usual; `q` is typed into the search.
 Beside the CPU chart, the Overview describes the machine: uptime, CPU model
 and cores, CPU temperature, memory and swap, the number of processes, and how
 full each physical disk is (disk images such as mounted `.dmg` files are left
-out). Scroll it with the mouse wheel when it has more lines than fit. A terminal narrower than 64 columns or lower than 12 rows has
-no room for it, and the CPU chart then fills the top row as in vtop.
+out). When it has more lines than fit, scroll it with the mouse wheel, or
+focus it and use the arrows. A terminal narrower than 64 columns or lower than
+12 rows has no room for it, and the CPU chart then fills the top row as in
+vtop.
 
-Press `Tab`, or click `[□]` at its top right, to fill the screen with it. It
+Focus it and press `Enter` or `Space`, or click `[□]` at its top right, to
+fill the screen with it. It
 then also shows the operating system, kernel, boot time, logged-in users (where
 the system records them), CPU frequency, every temperature sensor, each disk's
 file system and read/write speed, and each network interface's addresses. Arrows and paging keys scroll
-it, and `Tab`, `Esc` or `[_]` go back.
+it, and `Enter`, `Space`, `Esc` or `[_]` go back.
 
 Disk sizes are decimal (1 GB = 10⁹ bytes) and memory sizes binary, labelled
 as macOS and GNOME label them. To hide the Overview for one run, use
@@ -250,6 +287,8 @@ vtop2 matches vtop's screen, with these deliberate changes:
 - The memory chart is correct on macOS. In vtop it was miscalculated and sat near 0%.
 - Its own keys (above): arrows move, letters find, `⌫⌫` kills, `[`/`]` sort.
   vtop used vi-style letters (`j`/`k`, `g`/`G`, `dd`, `c`/`m`, `h`/`l`).
+- Keys act on the focused panel, and `Tab` moves the focus. Each chart zooms
+  on its own.
 - Killing signals exactly the processes in the selected group. vtop ran
   `killall` through a shell instead.
 - Once you pick a row, the selection stays on that process group when the list re-sorts.
