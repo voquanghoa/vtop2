@@ -148,7 +148,17 @@ impl App {
             header: start + HEADER_INTERVAL,
         };
         let size = terminal.size()?;
-        let dashboard = Dashboard::new(&self.theme, self.mouse, (size.width, size.height));
+        let zoom = |key| {
+            self.config
+                .as_deref()
+                .map(|path| crate::config::zoom(path, key))
+                .unwrap_or_default()
+        };
+        let dashboard = Dashboard::new(&self.theme, self.mouse, (size.width, size.height))
+            .with_zoom(
+                zoom(crate::config::CPU_ZOOM),
+                zoom(crate::config::MEMORY_ZOOM),
+            );
         self.dashboard = match &self.machine {
             Some(sensor) => {
                 let mut dashboard = dashboard.with_overview();
@@ -294,6 +304,17 @@ impl App {
             Effect::Update => self.exit = Some(Exit::Update),
             Effect::OpenReleasePage => update::open_release_page(),
             Effect::Kill(group) => group.terminate(),
+            Effect::SaveZoom(panel, zoom) => {
+                let key = if panel == crate::ui::Panel::Cpu {
+                    crate::config::CPU_ZOOM
+                } else {
+                    crate::config::MEMORY_ZOOM
+                };
+                // Like the theme, the Zoom Level stays even if saving fails.
+                if let Some(path) = &self.config {
+                    let _ = crate::config::save_zoom(path, key, zoom);
+                }
+            }
             Effect::SaveTheme(name) => {
                 // The theme stays applied for this session even if saving
                 // fails, e.g. on a read-only home directory.

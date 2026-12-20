@@ -50,7 +50,7 @@ impl History {
     }
 }
 
-/// Columns per Sample in both charts: 1/8, 1/4, 1/2, 1, 2, 4 or 8.
+/// Columns per Sample in one chart: 1/8, 1/4, 1/2, 1, 2, 4 or 8.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ZoomLevel {
     /// The Zoom Level is `2^exponent`, with `exponent` in `-3..=3`.
@@ -63,6 +63,13 @@ impl ZoomLevel {
 
     pub fn scale(self) -> f64 {
         2f64.powi(i32::from(self.exponent))
+    }
+
+    /// The Zoom Level whose scale is exactly `scale`, as saved in the config.
+    pub fn from_scale(scale: f64) -> Option<Self> {
+        (Self::MIN_EXPONENT..=Self::MAX_EXPONENT)
+            .map(|exponent| Self { exponent })
+            .find(|zoom| zoom.scale() == scale)
     }
 
     /// `←` / `h`: doubles the scale, up to 8.

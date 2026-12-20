@@ -382,6 +382,25 @@ impl Screen {
     }
 }
 
+/// The box-drawing characters of a border. blessed only drew `Light`; the
+/// others mark the Focused Panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lines {
+    #[default]
+    Light,
+    Heavy,
+}
+
+impl Lines {
+    /// Top-left, top-right, bottom-left, bottom-right, horizontal, vertical.
+    fn chars(self) -> [char; 6] {
+        match self {
+            Lines::Light => ['┌', '┐', '└', '┘', '─', '│'],
+            Lines::Heavy => ['┏', '┓', '┗', '┛', '━', '┃'],
+        }
+    }
+}
+
 /// One blessed element, positioned in absolute screen coordinates.
 #[derive(Debug, Clone, Default)]
 pub struct Element {
@@ -393,6 +412,8 @@ pub struct Element {
     pub style: Attr,
     /// A `line` border in this attribute.
     pub border: Option<Attr>,
+    /// Which box-drawing characters the border uses.
+    pub lines: Lines,
     /// Content with blessed tags.
     pub content: String,
     pub align: Align,
@@ -512,28 +533,22 @@ impl Element {
         }
 
         if let Some(battr) = self.border {
+            let [tl, tr, bl, br, h, v] = self.lines.chars();
             let (xi, xl, yi, yl) = (xi - 1, xl + 1, yi - 1, yl + 1);
             for x in xi..xl {
-                let top = if x == xi {
-                    '┌'
+                let (top, bottom) = if x == xi {
+                    (tl, bl)
                 } else if x == xl - 1 {
-                    '┐'
+                    (tr, br)
                 } else {
-                    '─'
-                };
-                let bottom = if x == xi {
-                    '└'
-                } else if x == xl - 1 {
-                    '┘'
-                } else {
-                    '─'
+                    (h, h)
                 };
                 screen.set(x, yi, battr, top);
                 screen.set(x, yl - 1, battr, bottom);
             }
             for y in yi + 1..yl - 1 {
-                screen.set(xi, y, battr, '│');
-                screen.set(xl - 1, y, battr, '│');
+                screen.set(xi, y, battr, v);
+                screen.set(xl - 1, y, battr, v);
             }
         }
     }

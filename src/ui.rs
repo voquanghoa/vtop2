@@ -4,7 +4,7 @@
 //! screen is vtop's.
 
 use crate::about;
-use crate::blessed::{Align, Attr, Element, Screen};
+use crate::blessed::{Align, Attr, Element, Lines, Screen};
 use crate::chart::{self, History, ZoomLevel};
 use crate::colour::TermColour;
 use crate::details;
@@ -19,14 +19,36 @@ use crate::theme::{self as themes, Theme};
 /// The project URL shown in the Footer.
 pub const PROJECT_URL: &str = "https://github.com/voquanghoa/vtop2";
 
-/// The Footer's key bindings, most important first (vtop2's own keys,
-/// docs/adr/0009-own-key-bindings.md).
-const FOOTER_KEYS: [(&str, &str); 8] = [
+/// The Footer's key bindings while the Process List is the Focused Panel,
+/// most important first (docs/adr/0013-keys-act-on-the-focused-panel.md).
+/// The arrows move within the Focused Panel, or to the Panel beside at an
+/// edge. They fit in 80 columns: Space is left out, as the `[□]` icon shows
+/// Full Screen.
+const PROCESS_LIST_KEYS: [(&str, &str); 8] = [
     ("⌫⌫", "Kill"),
-    ("↑↓", "Move"),
-    ("[", "CPU"),
-    ("]", "Mem"),
+    ("←↕→", "Move"),
+    ("Enter", "Info"),
+    ("[]", "Sort"),
     ("|", "Pause"),
+    ("\\", "Theme"),
+    ("?", "Help"),
+    (".", "About"),
+];
+
+/// The Footer's key bindings while the Overview is the Focused Panel.
+const OVERVIEW_KEYS: [(&str, &str); 5] = [
+    ("←↕→", "Move"),
+    ("Space", "Full"),
+    ("\\", "Theme"),
+    ("?", "Help"),
+    (".", "About"),
+];
+
+/// The Footer's key bindings while a chart is the Focused Panel.
+const CHART_KEYS: [(&str, &str); 6] = [
+    ("-+", "Zoom"),
+    ("0", "Reset"),
+    ("←↕→", "Move"),
     ("\\", "Theme"),
     ("?", "Help"),
     (".", "About"),
@@ -74,7 +96,12 @@ pub struct ScreenModel<'a> {
     pub clock: (u32, u32, u32),
     pub cpu: &'a History,
     pub memory: &'a History,
-    pub zoom: ZoomLevel,
+    pub cpu_zoom: ZoomLevel,
+    pub memory_zoom: ZoomLevel,
+    /// The Focused Panel: its border stands out and the Footer lists its keys.
+    pub focus: Panel,
+    /// Draw the Focused Panel's border: off only to compare with vtop.
+    pub show_focus: bool,
     /// Process List rows: Command, CPU %, Count, Memory %, and in full
     /// screen the [`FULL_SCREEN_COLUMNS`].
     pub rows: &'a [Vec<String>],
@@ -114,6 +141,35 @@ pub struct OverviewView<'a> {
     pub scroll: usize,
     /// The Overview fills the screen.
     pub full_screen: bool,
+}
+
+/// One of the four bordered areas between the Header and the Footer, in Tab
+/// order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Panel {
+    Cpu,
+    Overview,
+    Memory,
+    #[default]
+    ProcessList,
+}
+
+impl Panel {
+    pub const ALL: [Panel; 4] = [
+        Panel::Cpu,
+        Panel::Overview,
+        Panel::Memory,
+        Panel::ProcessList,
+    ];
+}
+
+/// Which way an arrow key moves the focus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    Left,
+    Right,
+    Up,
+    Down,
 }
 
 /// What fills the space between the Header and the Footer.
@@ -276,6 +332,58 @@ impl Layout {
         Some((left + 1, top + 1, (width - 2).max(0), (height - 2).max(0)))
     }
 
+    /// Where `panel` is on screen, if it is.
+    pub fn panel_area(&self, panel: Panel) -> Option<Area> {
+        let bottom = self.graph_height + 1;
+        match panel {
+            Panel::Overview => self.overview,
+            _ if self.overview_full => None,
+            Panel::ProcessList => Some((
+                self.process_left,
+                bottom,
+                self.process_width,
+                self.bottom_height,
+            )),
+            _ if self.full_screen => None,
+            Panel::Cpu => Some((0, 1, self.cpu_width, self.graph_height)),
+            Panel::Memory => Some((0, bottom, self.memory_width, self.bottom_height)),
+        }
+    }
+
+    /// The Panel under `(x, y)`.
+    pub fn panel_at(&self, x: i32, y: i32) -> Option<Panel> {
+        Panel::ALL.into_iter().find(|&panel| {
+            self.panel_area(panel)
+                .is_some_and(|(l, t, w, h)| x >= l && x < l + w && y >= t && y < t + h)
+        })
+    }
+
+    /// The Panels on screen, in Tab order.
+    pub fn panels(&self) -> Vec<Panel> {
+        Panel::ALL
+            .into_iter()
+            .filter(|&panel| self.panel_area(panel).is_some())
+            .collect()
+    }
+
+    /// The Panel beside `panel` in `direction`, if there is one.
+    pub fn neighbour(&self, panel: Panel, direction: Direction) -> Option<Panel> {
+        use Direction::{Down, Left, Right, Up};
+        let to = match (panel, direction) {
+            (Panel::Cpu, Right) => Panel::Overview,
+            (Panel::Cpu, Down) => Panel::Memory,
+            (Panel::Overview, Left) => Panel::Cpu,
+            (Panel::Overview, Down) => Panel::ProcessList,
+            (Panel::Memory, Up) => Panel::Cpu,
+            (Panel::Memory, Right) => Panel::ProcessList,
+            (Panel::ProcessList, Left) => Panel::Memory,
+            (Panel::ProcessList, Up) if self.overview.is_some() => Panel::Overview,
+            (Panel::ProcessList, Up) => Panel::Cpu,
+            _ => return None,
+        };
+        self.panel_area(to).map(|_| to)
+    }
+
     /// The maximize / minimize icon: its row and columns.
     pub fn icon(&self) -> (i32, std::ops::Range<i32>) {
         let right = self.process_left + self.process_width - 2;
@@ -352,13 +460,41 @@ pub fn header_column(layout: &Layout, sort: SortOrder, x: i32) -> Option<SortCol
     SortColumn::ALL.get(index).copied()
 }
 
-fn footer_keys(layout: &Layout) -> &'static [(&'static str, &'static str)] {
+fn footer_keys(layout: &Layout, focus: Panel) -> &'static [(&'static str, &'static str)] {
     if layout.overview_full {
         &FULL_SCREEN_OVERVIEW_KEYS
     } else if layout.full_screen {
         &FULL_SCREEN_KEYS
     } else {
-        &FOOTER_KEYS
+        match focus {
+            Panel::ProcessList => &PROCESS_LIST_KEYS,
+            Panel::Overview => &OVERVIEW_KEYS,
+            Panel::Cpu | Panel::Memory => &CHART_KEYS,
+        }
+    }
+}
+
+/// The border and label of `panel`. The Focused Panel has a heavy border in
+/// the chart colour and a bold label; the others a light border in the
+/// chart border colour. Compared with vtop, every border is vtop's: light,
+/// in the theme's border colour for that panel (`colour`).
+fn panel_border(model: &ScreenModel, panel: Panel, colour: TermColour) -> (Attr, Lines, bool) {
+    let theme = model.theme;
+    if !model.show_focus {
+        (Attr::fg(colour), Lines::Light, false)
+    } else if model.focus == panel {
+        (Attr::fg(theme.chart), Lines::Heavy, true)
+    } else {
+        (Attr::fg(theme.chart_border), Lines::Light, false)
+    }
+}
+
+/// A panel's label, bold when it marks the Focused Panel.
+fn label_text(text: &str, bold: bool) -> String {
+    if bold {
+        format!("{{bold}}{text}{{/bold}}")
+    } else {
+        text.to_owned()
     }
 }
 
@@ -376,20 +512,35 @@ pub fn overview_lines(layout: &Layout, view: &OverviewView) -> Vec<Line> {
     }
 }
 
-/// Where the Update Notice is drawn: its row, columns and text.
-pub fn notice_area(layout: &Layout, notice: &Notice) -> (i32, std::ops::Range<i32>, String) {
+/// The width of the Footer's key bindings.
+fn footer_width(layout: &Layout, focus: Panel) -> usize {
     // Each binding is two spaces, the key, a space and the action.
-    let keys_width: usize = footer_keys(layout)
+    footer_keys(layout, focus)
         .iter()
         .map(|(key, action)| key.chars().count() + action.chars().count() + 3)
-        .sum();
-    let (x, text) = notice.place(layout.cols, keys_width as i32);
+        .sum()
+}
+
+/// Where the Update Notice is drawn: its row, columns and text.
+pub fn notice_area(
+    layout: &Layout,
+    focus: Panel,
+    notice: &Notice,
+) -> (i32, std::ops::Range<i32>, String) {
+    let (x, text) = notice.place(layout.cols, footer_width(layout, focus) as i32);
     let end = x + text.chars().count() as i32;
     (layout.rows - 1, x..end, text)
 }
 
-fn render_notice(screen: &mut Screen, theme: &Theme, layout: &Layout, notice: &Notice, ms: u64) {
-    let (row, columns, text) = notice_area(layout, notice);
+fn render_notice(
+    screen: &mut Screen,
+    model: &ScreenModel,
+    layout: &Layout,
+    notice: &Notice,
+    ms: u64,
+) {
+    let theme = model.theme;
+    let (row, columns, text) = notice_area(layout, model.focus, notice);
     let len = text.chars().count();
     for (i, (x, ch)) in columns.zip(text.chars()).enumerate() {
         let level = if notice.skipped {
@@ -463,12 +614,16 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
 
     // Footer.
     let mut footer = String::new();
-    for (key, action) in footer_keys(&layout) {
+    for (key, action) in footer_keys(&layout, model.focus) {
         footer.push_str(&format!(
             "  {{white-bg}}{{black-fg}}{key}{{/black-fg}}{{/white-bg}} {action}"
         ));
     }
-    if model.notice.is_none() {
+    // The URL only when it fits after the keys. blessed aligns it right only
+    // when three columns are left over (it counts the `{|}` tag).
+    let url_fits =
+        footer_width(&layout, model.focus) + 3 + PROJECT_URL.len() <= layout.cols as usize;
+    if model.notice.is_none() && url_fits {
         footer.push_str("{|}");
         footer.push_str(PROJECT_URL);
     }
@@ -483,14 +638,14 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
     }
     .render(&mut screen);
     if let Some((notice, shown_ms)) = model.notice {
-        render_notice(&mut screen, theme, &layout, notice, shown_ms);
+        render_notice(&mut screen, model, &layout, notice, shown_ms);
     }
 
     if !layout.full_screen && !layout.overview_full {
         render_charts(&mut screen, model, &layout);
     }
     if let Some(view) = model.overview {
-        render_overview(&mut screen, theme, &layout, &view);
+        render_overview(&mut screen, model, &layout, &view);
     }
     if !layout.overview_full {
         render_process_list(&mut screen, model, &layout);
@@ -513,23 +668,26 @@ pub fn render(model: &ScreenModel, cols: u16, rows: u16) -> Screen {
 
 /// The Overview's box and the lines that fit in it, with `▲` / `▼` on its
 /// right border when there are more above or below.
-fn render_overview(screen: &mut Screen, theme: &Theme, layout: &Layout, view: &OverviewView) {
+fn render_overview(screen: &mut Screen, model: &ScreenModel, layout: &Layout, view: &OverviewView) {
+    let theme = model.theme;
     let (Some((left, top, width, height)), Some((x, y, w, h))) =
         (layout.overview, layout.overview_text())
     else {
         return;
     };
+    let (border, lines, bold) = panel_border(model, Panel::Overview, theme.table_border);
     let panel = Element {
         left,
         top,
         width,
         height,
         style: Attr::fg(theme.table),
-        border: Some(Attr::fg(theme.table_border)),
+        border: Some(border),
+        lines,
         ..Element::default()
     };
     panel.render(screen);
-    panel.label(" Overview ").render(screen);
+    panel.label(&label_text(" Overview ", bold)).render(screen);
     let lines = overview_lines(layout, view);
     let scroll = view.scroll.min(lines.len().saturating_sub(h as usize));
     for (row, line) in lines.iter().skip(scroll).take(h as usize).enumerate() {
@@ -545,7 +703,7 @@ fn render_overview(screen: &mut Screen, theme: &Theme, layout: &Layout, view: &O
             screen.set(x + column as i32, y + row as i32, attr, ch);
         }
     }
-    let marker = Attr::fg(theme.table_border);
+    let marker = border;
     if scroll > 0 {
         screen.set(left + width - 1, y, marker, '▲');
     }
@@ -566,7 +724,7 @@ fn render_overview(screen: &mut Screen, theme: &Theme, layout: &Layout, view: &O
 
 fn render_process_list(screen: &mut Screen, model: &ScreenModel, layout: &Layout) {
     let theme = model.theme;
-    let border = |c: TermColour| Some(Attr::fg(c));
+    let (border, lines, bold) = panel_border(model, Panel::ProcessList, theme.table_border);
     let table = process_table(layout, model.rows, model.sort);
     let processes = Element {
         left: layout.process_left,
@@ -574,7 +732,8 @@ fn render_process_list(screen: &mut Screen, model: &ScreenModel, layout: &Layout
         width: layout.process_width,
         height: layout.bottom_height,
         style: Attr::fg(theme.table),
-        border: border(theme.table_border),
+        border: Some(border),
+        lines,
         content: match model.full_screen {
             Some(search) => format!("{}{}", search_line(search), table.title),
             None => table.title.clone(),
@@ -617,13 +776,12 @@ fn render_process_list(screen: &mut Screen, model: &ScreenModel, layout: &Layout
         }
         .render(screen);
     }
-    if model.paused {
-        processes
-            .label(&format!(" Process List {PAUSED_ICON} "))
-            .render(screen);
+    let label = if model.paused {
+        format!(" Process List {PAUSED_ICON} ")
     } else {
-        processes.label(" Process List ").render(screen);
-    }
+        " Process List ".to_owned()
+    };
+    processes.label(&label_text(&label, bold)).render(screen);
     let (icon_row, icon_columns) = layout.icon();
     Element {
         left: icon_columns.start,
@@ -654,36 +812,41 @@ fn search_line(search: SearchView) -> String {
 
 fn render_charts(screen: &mut Screen, model: &ScreenModel, layout: &Layout) {
     let theme = model.theme;
-    let border = |c: TermColour| Some(Attr::fg(c));
     // Memory Chart, then CPU Chart, then Process List: the order vtop's
     // re-appends left them in.
     let (w, h) = layout.memory_canvas();
+    let (border, lines, bold) = panel_border(model, Panel::Memory, theme.chart_border);
     let memory = Element {
         left: 0,
         top: layout.graph_height + 1,
         width: layout.memory_width,
         height: layout.bottom_height,
         style: Attr::fg(theme.chart),
-        border: border(theme.chart_border),
-        content: chart_content(model.memory, model.zoom, w, h),
+        border: Some(border),
+        lines,
+        content: chart_content(model.memory, model.memory_zoom, w, h),
         ..Element::default()
     };
     memory.render(screen);
-    memory.label(" Memory Usage ").render(screen);
+    memory
+        .label(&label_text(" Memory Usage ", bold))
+        .render(screen);
 
     let (w, h) = layout.cpu_canvas();
+    let (border, lines, bold) = panel_border(model, Panel::Cpu, theme.chart_border);
     let cpu = Element {
         left: 0,
         top: 1,
         width: layout.cpu_width,
         height: layout.graph_height,
         style: Attr::fg(theme.chart),
-        border: border(theme.chart_border),
-        content: chart_content(model.cpu, model.zoom, w, h),
+        border: Some(border),
+        lines,
+        content: chart_content(model.cpu, model.cpu_zoom, w, h),
         ..Element::default()
     };
     cpu.render(screen);
-    cpu.label(" CPU Usage ").render(screen);
+    cpu.label(&label_text(" CPU Usage ", bold)).render(screen);
 }
 
 /// Process Details, on top of everything, in the Process List's colours.
@@ -806,10 +969,14 @@ fn render_help(screen: &mut Screen, theme: &Theme, cols: u16, rows: u16) {
     let lines: Vec<String> = help::LINES
         .iter()
         .map(|(keys, text)| {
-            format!(
-                "{{bold}}{keys:<width$}{{/bold}}{text}",
-                width = help::KEY_WIDTH
-            )
+            if keys.is_empty() {
+                format!("{{bold}}{text}{{/bold}}")
+            } else {
+                format!(
+                    "  {{bold}}{keys:<width$}{{/bold}}{text}",
+                    width = help::KEY_WIDTH
+                )
+            }
         })
         .collect();
     render_text_popup(screen, theme, help::area(cols, rows), " Help ", &lines);

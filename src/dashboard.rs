@@ -17,7 +17,8 @@ use crate::picker::{self, ThemePicker};
 use crate::sensors::{Machine, ProcessGroup, SortOrder, sort_groups};
 use crate::theme::{self, Theme};
 use crate::ui::{
-    self, DetailsView, Layout, OverviewView, PickerView, ScreenModel, SearchView, View,
+    self, DetailsView, Direction, Layout, OverviewView, Panel, PickerView, ScreenModel, SearchView,
+    View,
 };
 
 /// Work only the App can do.
@@ -35,6 +36,8 @@ pub enum Effect {
     Update,
     /// Show the newest Release in the browser: vtop2 cannot update itself.
     OpenReleasePage,
+    /// Save this chart's Zoom Level as the one to start with.
+    SaveZoom(Panel, ZoomLevel),
 }
 
 #[derive(Debug)]
@@ -60,7 +63,10 @@ pub struct Dashboard {
     position: u64,
     cpu_history: History,
     memory_history: History,
-    zoom: ZoomLevel,
+    cpu_zoom: ZoomLevel,
+    memory_zoom: ZoomLevel,
+    /// The Panel that receives the keys belonging to a Panel.
+    focus: Panel,
     /// Every Process Group, in Process List order.
     all_groups: Vec<ProcessGroup>,
     /// The Process Groups shown: all of them, or in full screen those
@@ -116,7 +122,9 @@ impl Dashboard {
             position: 0,
             cpu_history: History::default(),
             memory_history: History::default(),
-            zoom: ZoomLevel::default(),
+            cpu_zoom: ZoomLevel::default(),
+            memory_zoom: ZoomLevel::default(),
+            focus: Panel::default(),
             all_groups: Vec::new(),
             groups: Vec::new(),
             rows: Vec::new(),
@@ -144,6 +152,13 @@ impl Dashboard {
         self
     }
 
+    /// Starts the charts at their saved Zoom Levels.
+    pub fn with_zoom(mut self, cpu: ZoomLevel, memory: ZoomLevel) -> Self {
+        self.cpu_zoom = cpu;
+        self.memory_zoom = memory;
+        self
+    }
+
     pub fn set_machine(&mut self, machine: Machine) {
         self.machine = Some(machine);
     }
@@ -156,15 +171,12 @@ impl Dashboard {
     }
 
     /// Fills the screen with the Overview, or goes back to the dashboard.
-    /// From the full screen Process List it goes straight to the Overview.
     /// Does nothing when the Overview is turned off.
     fn toggle_overview(&mut self) {
         if !self.overview {
             return;
         }
-        if self.full_screen {
-            self.toggle_full_screen();
-        }
+        self.focus = Panel::Overview;
         self.overview_full = !self.overview_full;
         self.overview_scroll = 0;
         self.input.reset();
@@ -179,35 +191,55 @@ impl Dashboard {
         })
     }
 
-    /// Scrolls the Overview by `by` lines, within its lines.
-    fn scroll_overview(&mut self, by: i64) {
+    /// How far the Overview can scroll: the lines that do not fit.
+    fn overview_max_scroll(&self) -> usize {
         let layout = self.layout();
         let (Some(view), Some((_, _, _, height))) = (self.overview_view(), layout.overview_text())
         else {
-            return;
+            return 0;
         };
         let lines = ui::overview_lines(&layout, &view).len();
-        let max = lines.saturating_sub(height.max(0) as usize) as i64;
+        lines.saturating_sub(height.max(0) as usize)
+    }
+
+    /// Scrolls the Overview by `by` lines, within its lines.
+    fn scroll_overview(&mut self, by: i64) {
+        let max = self.overview_max_scroll() as i64;
         let scroll = self.overview_scroll.min(max as usize) as i64;
         self.overview_scroll = scroll.saturating_add(by).clamp(0, max) as usize;
     }
 
-    /// Keys of the Full Screen Overview: Tab or Esc go back, arrows and
-    /// paging keys scroll, and only the keys that open a popup, update or
-    /// quit act as usual. Nothing reaches the hidden Process List, so `⌫⌫`
-    /// cannot kill a group the user cannot see.
+    /// Keys of the Overview, focused or in Full Screen: arrows and paging
+    /// keys scroll, and Enter or Space opens Full Screen. In Full Screen,
+    /// Esc, Enter and Space go back, and `←` / `→` and Tab do nothing, as no
+    /// other Panel is on screen. Otherwise `←` / `→` move the focus, and so
+    /// do `↑` at the first line and `↓` at the last. Other
+    /// keys only act when they work in every Panel, so `⌫⌫` cannot kill a
+    /// group the user is not looking at.
     fn overview_key(&mut self, key: KeyEvent) -> Vec<Effect> {
-        if key.kind != KeyEventKind::Press {
-            return Vec::new();
-        }
+        let full = self.overview_full;
         let page = self
             .layout()
             .overview_text()
             .map_or(1, |(_, _, _, h)| i64::from(h.max(1)));
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let by = match key.code {
-            KeyCode::Esc | KeyCode::Tab if !ctrl => {
+            KeyCode::Esc if full && !ctrl => {
                 self.toggle_overview();
+                return Vec::new();
+            }
+            KeyCode::Enter | KeyCode::Char(' ') if !ctrl => {
+                self.toggle_overview();
+                return Vec::new();
+            }
+            // At the first or last line, ↑ or ↓ has nothing left to scroll:
+            // it moves the focus instead.
+            KeyCode::Up if !full && self.overview_scroll == 0 => {
+                self.move_focus(Direction::Up);
+                return Vec::new();
+            }
+            KeyCode::Down if !full && self.overview_scroll >= self.overview_max_scroll() => {
+                self.move_focus(Direction::Down);
                 return Vec::new();
             }
             KeyCode::Up => -1,
@@ -218,29 +250,105 @@ impl Dashboard {
             KeyCode::Char('f') if ctrl => page,
             KeyCode::Char('u') if ctrl => -page / 2,
             KeyCode::Char('d') if ctrl => page / 2,
-            KeyCode::Home | KeyCode::Left => i64::MIN / 2,
-            KeyCode::End | KeyCode::Right => i64::MAX / 2,
-            _ => {
-                return self
-                    .input
-                    .key(key)
-                    .into_iter()
-                    .filter(|action| {
-                        matches!(
-                            action,
-                            Action::Quit
-                                | Action::OpenThemePicker
-                                | Action::OpenHelp
-                                | Action::OpenAbout
-                                | Action::Update
-                        )
-                    })
-                    .filter_map(|action| self.perform(action))
-                    .collect();
-            }
+            KeyCode::Home => i64::MIN / 2,
+            KeyCode::End => i64::MAX / 2,
+            _ => return self.global_key(key),
         };
         self.scroll_overview(by);
         Vec::new()
+    }
+
+    /// Keys of a focused chart: `-` / `+` zoom it out / in and `0` resets
+    /// its Zoom Level, which is saved. Arrows move the focus.
+    fn chart_key(&mut self, key: KeyEvent) -> Vec<Effect> {
+        let panel = self.focus;
+        let before = if panel == Panel::Cpu {
+            self.cpu_zoom
+        } else {
+            self.memory_zoom
+        };
+        let mut after = before;
+        match key.code {
+            _ if key.modifiers.contains(KeyModifiers::CONTROL) => return self.global_key(key),
+            KeyCode::Char('+' | '=') => after.zoom_in(),
+            KeyCode::Char('-') => after.zoom_out(),
+            KeyCode::Char('0') => after = ZoomLevel::default(),
+            KeyCode::Up => self.move_focus(Direction::Up),
+            KeyCode::Down => self.move_focus(Direction::Down),
+            _ => return self.global_key(key),
+        }
+        if after == before {
+            return Vec::new();
+        }
+        if panel == Panel::Cpu {
+            self.cpu_zoom = after;
+        } else {
+            self.memory_zoom = after;
+        }
+        vec![Effect::SaveZoom(panel, after)]
+    }
+
+    /// A key outside the Process List: only what works in every Panel.
+    fn global_key(&mut self, key: KeyEvent) -> Vec<Effect> {
+        self.input
+            .key(key)
+            .into_iter()
+            .filter(|action| {
+                matches!(
+                    action,
+                    Action::Quit
+                        | Action::OpenThemePicker
+                        | Action::OpenHelp
+                        | Action::OpenAbout
+                        | Action::Update
+                        | Action::FocusNext
+                        | Action::FocusPrevious
+                        | Action::MoveFocus(_)
+                )
+            })
+            .filter_map(|action| self.perform(action))
+            .collect()
+    }
+
+    /// The layout with every Panel, Full Screen or not.
+    fn dashboard_layout(&self) -> Layout {
+        Layout::for_view(self.size.0, self.size.1, View::Dashboard, self.overview)
+    }
+
+    /// Focuses the Panel `by` places along the Tab order. Not in Full Screen.
+    fn cycle_focus(&mut self, by: isize) {
+        if self.view() != View::Dashboard {
+            return;
+        }
+        let panels = self.dashboard_layout().panels();
+        let at = panels.iter().position(|&p| p == self.focus).unwrap_or(0);
+        let next = (at as isize + by).rem_euclid(panels.len() as isize) as usize;
+        self.focus = panels[next];
+        self.input.reset();
+    }
+
+    /// Focuses the Panel beside the Focused Panel. Not in Full Screen.
+    fn move_focus(&mut self, direction: Direction) {
+        if self.view() != View::Dashboard {
+            return;
+        }
+        if let Some(panel) = self.dashboard_layout().neighbour(self.focus, direction) {
+            self.focus = panel;
+            self.input.reset();
+        }
+    }
+
+    /// The screen changed size. A Focused Panel that no longer fits gives the
+    /// focus to the CPU Chart, which keeps it when the screen grows again.
+    fn resize(&mut self, width: u16, height: u16) {
+        self.size = (width, height);
+        if !self.dashboard_layout().panels().contains(&self.focus) {
+            self.focus = Panel::Cpu;
+        }
+        // vtop rebuilt its list on resize, losing the selection, and left
+        // the Footer and load average where they were. vtop2 keeps the
+        // selection in view and lays everything out again.
+        self.list.resize(self.visible_rows());
     }
 
     pub fn set_notice(&mut self, notice: Notice) {
@@ -259,7 +367,7 @@ impl Dashboard {
     /// What a click on the Update Notice asks for, if `(x, y)` is on it.
     fn notice_click(&self, x: i32, y: i32) -> Option<Effect> {
         let notice = self.notice.as_ref()?;
-        let (row, columns, _) = ui::notice_area(&self.layout(), notice);
+        let (row, columns, _) = ui::notice_area(&self.layout(), self.focus, notice);
         (y == row && columns.contains(&x)).then_some({
             if notice.can_update {
                 Effect::Update
@@ -368,7 +476,8 @@ impl Dashboard {
 
     /// Keys the full screen Process List handles itself: typing searches,
     /// `⌫` edits the search while it has text, and Esc clears the search or
-    /// goes back. Other keys act as usual (`None`).
+    /// goes back. Other keys act as usual (`None`), Space going back. The
+    /// search takes no spaces: matching ignores them.
     fn full_screen_key(&mut self, key: KeyEvent) -> Option<Vec<Effect>> {
         if key.modifiers.contains(KeyModifiers::CONTROL) || key.kind != KeyEventKind::Press {
             return None;
@@ -383,7 +492,7 @@ impl Dashboard {
                 self.query.pop();
                 self.search_changed();
             }
-            KeyCode::Char(c) if !"[]|\\?{}!".contains(c) => {
+            KeyCode::Char(c) if !"[]|\\?{}! ".contains(c) => {
                 self.query.push(c);
                 self.search_changed();
             }
@@ -470,11 +579,19 @@ impl Dashboard {
                     }
                     let (row, columns) = layout.icon();
                     if !self.overview_full && y == row && columns.contains(&x) {
+                        self.focus = Panel::ProcessList;
                         self.toggle_full_screen();
                         return Vec::new();
                     }
                     if let Some(effect) = self.notice_click(x, y) {
                         return vec![effect];
+                    }
+                    if let Some(panel) = layout.panel_at(x, y)
+                        && self.view() == View::Dashboard
+                        && panel != self.focus
+                    {
+                        self.focus = panel;
+                        self.input.reset();
                     }
                 }
                 MouseEventKind::ScrollDown if on(layout.overview) => {
@@ -491,31 +608,45 @@ impl Dashboard {
                 return Vec::new();
             }
         }
-        if let Event::Key(key) = event
-            && self.overview_full
-        {
-            return self.overview_key(key);
-        }
-        if let Event::Key(key) = event
-            && self.full_screen
-            && let Some(effects) = self.full_screen_key(key)
-        {
-            return effects;
+        if let Event::Key(key) = event {
+            if key.kind != KeyEventKind::Press {
+                return Vec::new();
+            }
+            if self.overview_full || (!self.full_screen && self.focus == Panel::Overview) {
+                return self.overview_key(key);
+            }
+            if !self.full_screen && matches!(self.focus, Panel::Cpu | Panel::Memory) {
+                return self.chart_key(key);
+            }
+            // At the first or last row, ↑ or ↓ has nothing left to move: it
+            // moves the focus instead.
+            let plain = key.modifiers.is_empty();
+            let last = self.groups.len().saturating_sub(1);
+            if !self.full_screen && plain {
+                let edge = match key.code {
+                    KeyCode::Up if self.list.selected() == 0 => Some(Direction::Up),
+                    KeyCode::Down if self.list.selected() >= last => Some(Direction::Down),
+                    _ => None,
+                };
+                if let Some(direction) = edge {
+                    self.move_focus(direction);
+                    return Vec::new();
+                }
+            }
+            if self.full_screen
+                && let Some(effects) = self.full_screen_key(key)
+            {
+                return effects;
+            }
         }
         let actions = match event {
-            Event::Key(key) if key.kind == ratatui::crossterm::event::KeyEventKind::Press => {
-                self.input.key(key)
-            }
+            Event::Key(key) => self.input.key(key),
             Event::Mouse(mouse) if self.mouse => {
                 self.input
                     .mouse(mouse, self.layout().list_area(), self.list.base())
             }
             Event::Resize(width, height) => {
-                self.size = (width, height);
-                // vtop rebuilt its list on resize, losing the selection, and
-                // left the Footer and load average where they were. vtop2
-                // keeps the selection in view and lays everything out again.
-                self.list.resize(self.visible_rows());
+                self.resize(width, height);
                 Vec::new()
             }
             _ => Vec::new(),
@@ -581,8 +712,7 @@ impl Dashboard {
                 }
             }
             Event::Resize(width, height) => {
-                self.size = (width, height);
-                self.list.resize(self.visible_rows());
+                self.resize(width, height);
                 Do::Scroll(0)
             }
             _ => Do::Nothing,
@@ -634,8 +764,7 @@ impl Dashboard {
                 self.mouse && mouse.kind == MouseEventKind::Up(MouseButton::Left)
             }
             Event::Resize(width, height) => {
-                self.size = (width, height);
-                self.list.resize(self.visible_rows());
+                self.resize(width, height);
                 false
             }
             _ => false,
@@ -688,9 +817,8 @@ impl Dashboard {
                 }
             }
             Event::Resize(width, height) => {
-                self.size = (width, height);
                 picker.resize(picker::visible_rows(width, height));
-                self.list.resize(self.visible_rows());
+                self.resize(width, height);
                 return Vec::new();
             }
             _ => return Vec::new(),
@@ -756,9 +884,10 @@ impl Dashboard {
                 // Opening the details of a row counts as choosing it.
                 self.hold_selection |= self.details.is_some();
             }
-            Action::ToggleOverview => self.toggle_overview(),
-            Action::ZoomIn => self.zoom.zoom_in(),
-            Action::ZoomOut => self.zoom.zoom_out(),
+            Action::FocusNext => self.cycle_focus(1),
+            Action::FocusPrevious => self.cycle_focus(-1),
+            Action::MoveFocus(direction) => self.move_focus(direction),
+            Action::ToggleFullScreen => self.toggle_full_screen(),
             Action::List(command) => {
                 self.hold_selection = true;
                 self.list.apply(command, self.visible_rows());
@@ -786,7 +915,10 @@ impl Dashboard {
             clock,
             cpu: &self.cpu_history,
             memory: &self.memory_history,
-            zoom: self.zoom,
+            cpu_zoom: self.cpu_zoom,
+            memory_zoom: self.memory_zoom,
+            focus: self.focus,
+            show_focus: true,
             rows: &self.rows,
             selected: self.list.selected(),
             scroll: self.list.base(),
@@ -1178,7 +1310,7 @@ mod tests {
         press(&mut dashboard, KeyCode::Char('|'));
         dashboard.tick(None, None, Some(&listed(&["x", "y", "z"])));
         assert_eq!(commands(&dashboard), ["x", "y", "z"]);
-        assert!(screen_text(&dashboard, 80, 24)[13].contains("Process List ─"));
+        assert!(screen_text(&dashboard, 80, 24)[13].contains("Process List ━"));
     }
 
     #[test]
@@ -1205,7 +1337,7 @@ mod tests {
         let mut dashboard = Dashboard::new("parallax", true, (80, 24));
         let header = |dashboard: &Dashboard| screen_text(dashboard, 80, 24)[14].clone();
         assert!(
-            header(&dashboard).contains("│ Command       CPU % ▼ Count Memory % │"),
+            header(&dashboard).contains("┃ Command       CPU % ▼ Count Memory % ┃"),
             "{}",
             header(&dashboard)
         );
@@ -1243,33 +1375,20 @@ mod tests {
         dashboard.tick(None, None, Some(&listed(&["a", "b"])));
         press(&mut dashboard, KeyCode::Char('?'));
         let text = screen_text(&dashboard, 80, 24);
-        let cells = |y: usize| text[y].chars().skip(13).take(54).collect::<String>();
-        assert!(cells(2).starts_with("┌─ Help ─"), "{}", cells(2));
-        assert_eq!(
-            cells(3),
-            format!("│ ↑ ↓             Move{}│", " ".repeat(31))
-        );
-        assert!(
-            cells(14).contains("Tab             Overview full screen / back"),
-            "{}",
-            cells(14)
-        );
-        assert!(
-            cells(15).contains("\\               Choose a theme"),
-            "{}",
-            cells(15)
-        );
-        assert!(
-            cells(9).contains("Enter           Process details"),
-            "{}",
-            cells(9)
-        );
-        assert!(
-            cells(17).contains(". F1            About vtop2"),
-            "{}",
-            cells(17)
-        );
-        assert!(cells(20).contains(" Esc  Close"), "{}", cells(20));
+        let cells = |y: usize| text[y].chars().skip(12).take(56).collect::<String>();
+        assert!(cells(0).starts_with("┌─ Help ─"), "{}", cells(0));
+        assert_eq!(cells(1), format!("│ Every panel{}│", " ".repeat(42)));
+        for (y, line) in [
+            (2, "  Tab Shift+Tab   Next / previous panel"),
+            (4, "  Space           Full screen / back"),
+            (8, " Process List"),
+            (12, "  Enter           Process details"),
+            (16, " Overview"),
+            (19, "  - + 0           Zoom out / in / reset"),
+            (21, " Esc  Close"),
+        ] {
+            assert!(cells(y).contains(line), "{y}: {}", cells(y));
+        }
         assert!(!text.iter().any(|line| line.contains("Click a header")));
         // Keys don't leak: ↓ doesn't move, ⌫⌫ doesn't kill.
         for code in [KeyCode::Down, KeyCode::Backspace, KeyCode::Backspace] {
@@ -1519,15 +1638,15 @@ mod tests {
         let mut dashboard = Dashboard::new("parallax", true, (100, 30));
         dashboard.tick(None, None, Some(&full_screen_groups()));
         let text = screen_text(&dashboard, 100, 30);
-        assert!(text[16].ends_with("─[□]─┐"), "{}", text[16]);
+        assert!(text[16].ends_with("━[□]━┓"), "{}", text[16]);
 
         click_icon(&mut dashboard);
         let text = screen_text(&dashboard, 100, 30);
-        assert!(text[1].starts_with("┌─ Process List ─"), "{}", text[1]);
-        assert!(text[1].ends_with("─[_]─┐"), "{}", text[1]);
+        assert!(text[1].starts_with("┏━ Process List ━"), "{}", text[1]);
+        assert!(text[1].ends_with("━[_]━┓"), "{}", text[1]);
         assert!(!text.join("\n").contains("CPU Usage"));
         assert!(text[2].contains("Search: type to filter"), "{}", text[2]);
-        assert!(text[2].ends_with("3 of 3 │"), "{}", text[2]);
+        assert!(text[2].ends_with("3 of 3 ┃"), "{}", text[2]);
         for title in [
             "Command",
             "CPU % ▼",
@@ -1548,7 +1667,7 @@ mod tests {
         click_icon(&mut dashboard);
         let text = screen_text(&dashboard, 100, 30);
         assert!(text[1].contains("CPU Usage"));
-        assert!(text[16].ends_with("─[□]─┐"), "{}", text[16]);
+        assert!(text[16].ends_with("━[□]━┓"), "{}", text[16]);
     }
 
     #[test]
@@ -1570,7 +1689,7 @@ mod tests {
         assert_eq!(selected(&dashboard), "Code Helper");
         let text = screen_text(&dashboard, 100, 30);
         assert!(text[2].contains("Search: HE_"), "{}", text[2]);
-        assert!(text[2].ends_with("2 of 3 │"), "{}", text[2]);
+        assert!(text[2].ends_with("2 of 3 ┃"), "{}", text[2]);
         // The list still moves and sorts.
         press(&mut dashboard, KeyCode::Down);
         assert_eq!(selected(&dashboard), "Google Chrome");
@@ -1671,42 +1790,50 @@ mod tests {
         assert_eq!(plain.layout(), Layout::new(80, 24));
     }
 
+    /// Focuses the Overview by clicking inside it.
+    fn focus_overview(dashboard: &mut Dashboard) {
+        click(dashboard, 50, 5);
+        assert_eq!(dashboard.focus, Panel::Overview);
+    }
+
     #[test]
-    fn tab_fills_the_screen_with_the_overview_and_esc_goes_back() {
-        let mut dashboard = with_overview(80, 24);
-        press(&mut dashboard, KeyCode::Tab);
-        assert!(dashboard.overview_full);
-        let text = screen_text(&dashboard, 80, 24);
-        assert!(text[1].starts_with("┌─ Overview ─"), "{}", text[1]);
-        assert!(text[1].ends_with("[_]─┐"), "{}", text[1]);
-        assert!(text[2].starts_with("│ System"), "{}", text[2]);
-        assert!(text[23].starts_with("  Esc Back"), "{}", text[23]);
-        assert!(!text.iter().any(|l| l.contains("Process List")));
-        assert_eq!(press(&mut dashboard, KeyCode::Esc), vec![]);
-        assert!(!dashboard.overview_full);
-        press(&mut dashboard, KeyCode::Tab);
-        press(&mut dashboard, KeyCode::Tab);
-        assert!(!dashboard.overview_full);
-        // A small screen has no room beside the CPU Chart, but full screen.
-        let mut small = with_overview(60, 20);
-        press(&mut small, KeyCode::Tab);
-        assert!(small.overview_full);
+    fn enter_or_space_fill_the_screen_with_the_focused_overview() {
+        for open in [KeyCode::Enter, KeyCode::Char(' ')] {
+            let mut dashboard = with_overview(80, 24);
+            focus_overview(&mut dashboard);
+            press(&mut dashboard, open);
+            assert!(dashboard.overview_full, "{open:?}");
+            let text = screen_text(&dashboard, 80, 24);
+            assert!(text[1].starts_with("┏━ Overview ━"), "{}", text[1]);
+            assert!(text[1].ends_with("[_]━┓"), "{}", text[1]);
+            assert!(text[2].starts_with("┃ System"), "{}", text[2]);
+            assert!(text[23].starts_with("  Esc Back"), "{}", text[23]);
+            assert!(!text.iter().any(|l| l.contains("Process List")));
+            for close in [KeyCode::Esc, KeyCode::Enter, KeyCode::Char(' ')] {
+                assert_eq!(press(&mut dashboard, close), vec![]);
+                assert!(!dashboard.overview_full, "{close:?} goes back");
+                press(&mut dashboard, open);
+            }
+        }
     }
 
     #[test]
     fn the_full_screen_overview_keeps_the_process_list_out_of_reach() {
         let mut dashboard = with_overview(80, 24);
-        press(&mut dashboard, KeyCode::Tab);
+        focus_overview(&mut dashboard);
+        press(&mut dashboard, KeyCode::Char(' '));
         for code in [
             KeyCode::Backspace,
             KeyCode::Backspace,
-            KeyCode::Enter,
             KeyCode::Char('['),
             KeyCode::Char('|'),
+            KeyCode::Tab,
+            KeyCode::Left,
         ] {
             assert_eq!(press(&mut dashboard, code), vec![]);
         }
         assert!(dashboard.details.is_none() && !dashboard.paused);
+        assert!(dashboard.overview_full && dashboard.focus == Panel::Overview);
         press(&mut dashboard, KeyCode::Char('?'));
         assert!(dashboard.help);
         press(&mut dashboard, KeyCode::Esc);
@@ -1718,22 +1845,17 @@ mod tests {
     }
 
     #[test]
-    fn tab_goes_from_the_full_screen_list_to_the_overview() {
+    fn tab_and_arrows_do_not_change_panel_in_full_screen() {
         let mut dashboard = with_overview(80, 24);
-        dashboard.toggle_full_screen();
-        press(&mut dashboard, KeyCode::Tab);
-        assert!(dashboard.overview_full && !dashboard.full_screen);
-        // The overview icon goes back too.
+        press(&mut dashboard, KeyCode::Char(' '));
+        assert!(dashboard.full_screen);
+        for code in [KeyCode::Tab, KeyCode::BackTab, KeyCode::Left] {
+            press(&mut dashboard, code);
+            assert!(dashboard.full_screen && !dashboard.overview_full);
+            assert_eq!(dashboard.focus, Panel::ProcessList);
+        }
+        // The Overview's icon is not on screen.
         click(&mut dashboard, 77, 1);
-        assert!(!dashboard.overview_full);
-        click(&mut dashboard, 77, 1);
-        assert!(dashboard.overview_full);
-    }
-
-    #[test]
-    fn tab_does_nothing_when_the_overview_is_turned_off() {
-        let mut dashboard = Dashboard::new("parallax", true, (80, 24));
-        press(&mut dashboard, KeyCode::Tab);
         assert!(!dashboard.overview_full);
     }
 
@@ -1744,7 +1866,13 @@ mod tests {
         assert_eq!(dashboard.overview_scroll, 0); // 7 lines fit in 10 rows
         wheel(&mut dashboard, MouseEventKind::ScrollDown, 10, 5);
         assert_eq!(dashboard.overview_scroll, 0); // over the CPU Chart
-        press(&mut dashboard, KeyCode::Tab);
+        assert_eq!(
+            dashboard.focus,
+            Panel::ProcessList,
+            "the wheel does not focus"
+        );
+        focus_overview(&mut dashboard);
+        press(&mut dashboard, KeyCode::Enter);
         press(&mut dashboard, KeyCode::Down);
         assert_eq!(dashboard.overview_scroll, 1);
         let text = screen_text(&dashboard, 80, 24);
@@ -1753,13 +1881,276 @@ mod tests {
         press(&mut dashboard, KeyCode::End);
         let end = dashboard.overview_scroll;
         let text = screen_text(&dashboard, 80, 24);
-        assert!(text[21].ends_with("│"), "{}", text[21]);
+        assert!(text[21].ends_with("┃"), "{}", text[21]);
         press(&mut dashboard, KeyCode::Down);
         assert_eq!(dashboard.overview_scroll, end);
         wheel(&mut dashboard, MouseEventKind::ScrollUp, 10, 5);
         assert_eq!(dashboard.overview_scroll, end - 1);
         press(&mut dashboard, KeyCode::Home);
         assert_eq!(dashboard.overview_scroll, 0);
+    }
+
+    #[test]
+    fn tab_and_shift_tab_cycle_the_focus_skipping_a_hidden_overview() {
+        let mut dashboard = with_overview(80, 24);
+        let mut order = Vec::new();
+        for _ in 0..4 {
+            press(&mut dashboard, KeyCode::Tab);
+            order.push(dashboard.focus);
+        }
+        assert_eq!(
+            order,
+            [
+                Panel::Cpu,
+                Panel::Overview,
+                Panel::Memory,
+                Panel::ProcessList
+            ]
+        );
+        press(&mut dashboard, KeyCode::BackTab);
+        assert_eq!(dashboard.focus, Panel::Memory);
+        let mut plain = Dashboard::new("parallax", true, (80, 24));
+        press(&mut plain, KeyCode::Tab);
+        press(&mut plain, KeyCode::Tab);
+        assert_eq!(plain.focus, Panel::Memory);
+        let mut small = with_overview(60, 20);
+        press(&mut small, KeyCode::BackTab);
+        press(&mut small, KeyCode::BackTab);
+        assert_eq!(small.focus, Panel::Cpu);
+    }
+
+    #[test]
+    fn unused_arrows_move_the_focus_to_the_panel_beside() {
+        let mut dashboard = with_overview(80, 24);
+        let mut go = |code| {
+            press(&mut dashboard, code);
+            dashboard.focus
+        };
+        assert_eq!(go(KeyCode::Right), Panel::ProcessList, "an edge");
+        assert_eq!(go(KeyCode::Left), Panel::Memory);
+        assert_eq!(go(KeyCode::Left), Panel::Memory, "an edge");
+        assert_eq!(go(KeyCode::Right), Panel::ProcessList);
+        assert_eq!(go(KeyCode::Left), Panel::Memory);
+        assert_eq!(go(KeyCode::Up), Panel::Cpu);
+        assert_eq!(go(KeyCode::Right), Panel::Overview);
+        // Every line of the Overview fits: ↑ is at an edge, ↓ goes down.
+        assert_eq!(go(KeyCode::Up), Panel::Overview, "an edge");
+        assert_eq!(go(KeyCode::Down), Panel::ProcessList);
+        assert_eq!(go(KeyCode::Left), Panel::Memory);
+        assert_eq!(go(KeyCode::Up), Panel::Cpu);
+        assert_eq!(go(KeyCode::Right), Panel::Overview);
+        assert_eq!(go(KeyCode::Left), Panel::Cpu);
+        assert_eq!(go(KeyCode::Down), Panel::Memory);
+        // Without the Overview the CPU Chart is the whole top row.
+        let mut plain = Dashboard::new("parallax", true, (80, 24));
+        press(&mut plain, KeyCode::Left);
+        press(&mut plain, KeyCode::Up);
+        assert_eq!(plain.focus, Panel::Cpu);
+        press(&mut plain, KeyCode::Right);
+        assert_eq!(plain.focus, Panel::Cpu);
+    }
+
+    #[test]
+    fn arrows_move_the_focus_once_they_reach_an_edge() {
+        // At 64x12 the Overview has 4 rows for its 7 lines.
+        let mut dashboard = with_overview(64, 12);
+        click(&mut dashboard, 40, 3);
+        assert_eq!(dashboard.focus, Panel::Overview);
+        press(&mut dashboard, KeyCode::Up);
+        assert_eq!(dashboard.focus, Panel::Overview, "nothing above");
+        let end = dashboard.overview_max_scroll();
+        for _ in 0..end {
+            press(&mut dashboard, KeyCode::Down);
+        }
+        assert_eq!(dashboard.focus, Panel::Overview, "↓ scrolls to the end");
+        assert_eq!(dashboard.overview_scroll, end);
+        press(&mut dashboard, KeyCode::Down);
+        assert_eq!(dashboard.focus, Panel::ProcessList, "then moves down");
+        // The Process List: ↓ at the last row has nowhere to go, ↑ at the
+        // first row goes up to the Overview.
+        press(&mut dashboard, KeyCode::Down);
+        assert_eq!(dashboard.list.selected(), 1);
+        press(&mut dashboard, KeyCode::Down);
+        assert_eq!(
+            (dashboard.focus, dashboard.list.selected()),
+            (Panel::ProcessList, 1)
+        );
+        press(&mut dashboard, KeyCode::Up);
+        assert_eq!(
+            (dashboard.focus, dashboard.list.selected()),
+            (Panel::ProcessList, 0)
+        );
+        press(&mut dashboard, KeyCode::Up);
+        assert_eq!(dashboard.focus, Panel::Overview);
+        // Without the Overview, ↑ goes up to the CPU Chart. Not in Full
+        // Screen, where only one Panel is on screen.
+        let mut plain = Dashboard::new("parallax", true, (80, 24));
+        press(&mut plain, KeyCode::Up);
+        assert_eq!(plain.focus, Panel::Cpu);
+        let mut full = with_overview(80, 24);
+        press(&mut full, KeyCode::Char(' '));
+        press(&mut full, KeyCode::Up);
+        assert!(full.full_screen && full.focus == Panel::ProcessList);
+    }
+
+    #[test]
+    fn process_list_keys_only_act_on_the_focused_process_list() {
+        let mut dashboard = with_overview(80, 24);
+        press(&mut dashboard, KeyCode::Tab); // the CPU Chart
+        for code in [
+            KeyCode::Backspace,
+            KeyCode::Backspace,
+            KeyCode::Delete,
+            KeyCode::Delete,
+            KeyCode::Enter,
+            KeyCode::Char(' '),
+            KeyCode::Char('|'),
+            KeyCode::Char(']'),
+            KeyCode::Char('b'),
+            KeyCode::End,
+        ] {
+            assert_eq!(press(&mut dashboard, code), vec![], "{code:?}");
+        }
+        assert!(dashboard.details.is_none() && !dashboard.paused && !dashboard.full_screen);
+        assert_eq!(dashboard.list.selected(), 0);
+        assert_eq!(dashboard.sort, SortOrder::CPU);
+        // Keys of every Panel still work.
+        press(&mut dashboard, KeyCode::Char('?'));
+        assert!(dashboard.help);
+        press(&mut dashboard, KeyCode::Esc);
+        press(&mut dashboard, KeyCode::Char('.'));
+        assert!(dashboard.about);
+        press(&mut dashboard, KeyCode::Esc);
+        press(&mut dashboard, KeyCode::Char('\\'));
+        assert!(dashboard.picker.is_some());
+        press(&mut dashboard, KeyCode::Esc);
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('q')),
+            vec![Effect::Quit]
+        );
+    }
+
+    #[test]
+    fn each_chart_zooms_on_its_own_and_saves_its_zoom_level() {
+        let mut dashboard = with_overview(80, 24);
+        // `+` does nothing outside a chart.
+        assert_eq!(press(&mut dashboard, KeyCode::Char('+')), vec![]);
+        press(&mut dashboard, KeyCode::Tab); // the CPU Chart
+        let mut zoomed = ZoomLevel::default();
+        zoomed.zoom_in();
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('+')),
+            vec![Effect::SaveZoom(Panel::Cpu, zoomed)]
+        );
+        assert_eq!(
+            (dashboard.cpu_zoom, dashboard.memory_zoom),
+            (zoomed, ZoomLevel::default())
+        );
+        press(&mut dashboard, KeyCode::Down); // the Memory Chart
+        let mut out = ZoomLevel::default();
+        out.zoom_out();
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('-')),
+            vec![Effect::SaveZoom(Panel::Memory, out)]
+        );
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('0')),
+            vec![Effect::SaveZoom(Panel::Memory, ZoomLevel::default())]
+        );
+        // Nothing changes, nothing is saved.
+        assert_eq!(press(&mut dashboard, KeyCode::Char('0')), vec![]);
+        for _ in 0..3 {
+            press(&mut dashboard, KeyCode::Char('='));
+        }
+        assert_eq!(
+            press(&mut dashboard, KeyCode::Char('+')),
+            vec![],
+            "at 8 already"
+        );
+        assert_eq!(dashboard.cpu_zoom, zoomed);
+    }
+
+    #[test]
+    fn space_fills_the_screen_with_the_process_list_and_takes_no_search_spaces() {
+        let mut dashboard = with_overview(100, 30);
+        dashboard.tick(None, None, Some(&full_screen_groups()));
+        press(&mut dashboard, KeyCode::Char(' '));
+        assert!(dashboard.full_screen);
+        type_text(&mut dashboard, "go");
+        assert_eq!(dashboard.query, "go");
+        press(&mut dashboard, KeyCode::Char(' '));
+        assert!(!dashboard.full_screen, "Space goes back");
+        assert_eq!(dashboard.query, "");
+    }
+
+    #[test]
+    fn a_click_focuses_the_panel_under_it() {
+        let mut dashboard = with_overview(80, 24);
+        for ((x, y), panel) in [
+            ((10, 5), Panel::Cpu),
+            ((50, 5), Panel::Overview),
+            ((10, 18), Panel::Memory),
+            ((60, 18), Panel::ProcessList),
+        ] {
+            click(&mut dashboard, x, y);
+            assert_eq!(dashboard.focus, panel, "({x}, {y})");
+        }
+        // The Overview's icon focuses it as it opens it.
+        click(&mut dashboard, 77, 1);
+        assert!(dashboard.overview_full && dashboard.focus == Panel::Overview);
+        // Without the mouse, clicks focus nothing.
+        let mut dashboard = Dashboard::new("parallax", false, (80, 24));
+        click(&mut dashboard, 10, 5);
+        assert_eq!(dashboard.focus, Panel::ProcessList);
+    }
+
+    #[test]
+    fn a_hidden_focused_overview_gives_the_focus_to_the_cpu_chart() {
+        let mut dashboard = with_overview(80, 24);
+        focus_overview(&mut dashboard);
+        dashboard.handle_event(Event::Resize(60, 20));
+        assert_eq!(dashboard.focus, Panel::Cpu);
+        dashboard.handle_event(Event::Resize(80, 24));
+        assert_eq!(dashboard.focus, Panel::Cpu);
+    }
+
+    #[test]
+    fn the_focused_panel_has_a_heavy_border_and_the_footer_its_keys() {
+        let mut dashboard = with_overview(80, 24);
+        press(&mut dashboard, KeyCode::Tab);
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(text[1].starts_with("┏━ CPU Usage ━"), "{}", text[1]);
+        assert!(text[13].starts_with("┌─ Memory Usage ─"), "{}", text[13]);
+        assert!(
+            text[23].starts_with("  -+ Zoom  0 Reset  ←↕→ Move"),
+            "{}",
+            text[23]
+        );
+        let screen = render(&dashboard.model("host", [0.0; 3], (0, 0, 0)), 80, 24);
+        let theme = Theme::by_name("parallax").unwrap();
+        assert_eq!(screen.get(0, 1).unwrap().0.fg, theme.chart);
+        assert_eq!(screen.get(0, 13).unwrap().0.fg, theme.chart_border);
+        assert!(screen.get(3, 1).unwrap().0.bold, "the label is bold");
+        press(&mut dashboard, KeyCode::Tab);
+        let text = screen_text(&dashboard, 80, 24);
+        assert!(
+            text[23].starts_with("  ←↕→ Move  Space Full"),
+            "{}",
+            text[23]
+        );
+    }
+
+    #[test]
+    fn the_footer_shows_the_url_only_when_it_fits() {
+        let dashboard = Dashboard::new("parallax", true, (80, 24));
+        let footer = screen_text(&dashboard, 80, 24)[23].clone();
+        assert!(footer.contains("? Help"), "{footer}");
+        assert!(!footer.contains("github"), "{footer}");
+        let dashboard = Dashboard::new("parallax", true, (112, 24));
+        assert!(!screen_text(&dashboard, 112, 24)[23].contains("github"));
+        let dashboard = Dashboard::new("parallax", true, (113, 24));
+        let footer = screen_text(&dashboard, 113, 24)[23].clone();
+        assert!(footer.ends_with(ui::PROJECT_URL), "{footer:?}");
     }
 
     #[test]
@@ -1824,17 +2215,26 @@ mod reference_tests {
             .collect()
     }
 
-    /// vtop2's key for a vtop key the fixtures press (ADR 0009).
-    fn key(vtop: &str) -> KeyEvent {
+    /// vtop2's keys for a vtop key the fixtures press (ADR 0009), from and
+    /// back to the Process List as the Focused Panel (ADR 0013).
+    fn keys(vtop: &str) -> Vec<KeyEvent> {
         let plain = |code| KeyEvent::new(code, KeyModifiers::NONE);
-        match vtop {
+        // vtop zoomed both charts; vtop2 zooms the focused one. Tab goes
+        // from the Process List to the CPU Chart, the Memory Chart and back.
+        let zoom = |key| {
+            [KeyCode::Tab, key, KeyCode::Tab, key, KeyCode::Tab]
+                .into_iter()
+                .map(plain)
+                .collect()
+        };
+        let one = match vtop {
             "up" | "k" => plain(KeyCode::Up),
             "down" | "j" => plain(KeyCode::Down),
             "g" => plain(KeyCode::Home),
             "G" => plain(KeyCode::End),
             // vtop zoomed in with h / ← and out with l / →.
-            "left" | "h" => plain(KeyCode::Char('+')),
-            "right" | "l" => plain(KeyCode::Char('-')),
+            "left" | "h" => return zoom(KeyCode::Char('+')),
+            "right" | "l" => return zoom(KeyCode::Char('-')),
             "c" => plain(KeyCode::Char('[')),
             "m" => plain(KeyCode::Char(']')),
             ctrl if ctrl.starts_with("C-") => KeyEvent::new(
@@ -1842,7 +2242,8 @@ mod reference_tests {
                 KeyModifiers::CONTROL,
             ),
             other => panic!("no vtop2 equivalent for vtop key {other:?}"),
-        }
+        };
+        vec![one]
     }
 
     fn mouse(step: &Value) -> MouseEvent {
@@ -1937,11 +2338,13 @@ mod reference_tests {
             };
             dashboard.tick(sample("cpu", tick), sample("memory", tick), Some(shown));
             if let Some(snapshot) = snapshots.iter().find(|s| s["tick"] == tick) {
-                let model = dashboard.model(
+                let mut model = dashboard.model(
                     fixture["hostname"].as_str().unwrap(),
                     [load[0], load[1], load[2]],
                     (clock[0], clock[1], clock[2]),
                 );
+                // vtop drew every border alike (ADR 0013).
+                model.show_focus = false;
                 let expected = (snapshot["cols"].as_u64(), snapshot["rows"].as_u64());
                 assert_eq!(
                     expected,
@@ -1955,7 +2358,7 @@ mod reference_tests {
             for step in steps.iter().filter(|s| s["tick"] == tick) {
                 let mut events = Vec::new();
                 for name in step["keys"].as_array().into_iter().flatten() {
-                    events.push(Event::Key(key(name.as_str().unwrap())));
+                    events.extend(keys(name.as_str().unwrap()).into_iter().map(Event::Key));
                 }
                 if !step["mouse"].is_null() {
                     events.push(Event::Mouse(mouse(&step["mouse"])));
@@ -1968,6 +2371,12 @@ mod reference_tests {
                     events.push(Event::Resize(size.0, size.1));
                 }
                 for event in events {
+                    // vtop's ↑ did nothing at the first row; vtop2's moves
+                    // the focus out of the Process List (ADR 0013).
+                    let up = Event::Key(KeyEvent::new(KeyCode::Up, KeyModifiers::NONE));
+                    if event == up && dashboard.list.selected() == 0 {
+                        continue;
+                    }
                     for effect in dashboard.handle_event(event) {
                         match effect {
                             Effect::Sort(order) => {
@@ -1975,6 +2384,7 @@ mod reference_tests {
                                 sort = order;
                                 select_first = true;
                             }
+                            Effect::SaveZoom(..) => {}
                             other => panic!("unexpected {other:?}"),
                         }
                     }

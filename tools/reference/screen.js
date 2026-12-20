@@ -4,7 +4,8 @@
 //
 // The only changes made to app.js are vtop2's intentional differences
 // (PLAN.md, "Intentional differences from vtop"): the header says "vtop2",
-// the footer links to the vtop2 repository and lists `t`, a resize lays out
+// the footer lists vtop2's keys and links to the vtop2 repository when the
+// link fits, a resize lays out
 // the Footer and load average again and keeps the Process List selection,
 // and the themes are vtop2's own files (seti and certs have visible borders).
 //
@@ -230,8 +231,16 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
   }
   substitute('{bold}vtop{/bold}', '{bold}vtop2{/bold}')
   substitute('` vtop for ${os.hostname()}', '` vtop2 for ${os.hostname()}')
-  substitute("'{|}http://parall.ax/vtop'", "'{|}https://github.com/voquanghoa/vtop2'")
-  // vtop2's own keys (docs/adr/0009-own-key-bindings.md).
+  // The URL only when it fits after the keys (blessed aligns it right only
+  // when three columns are left over), laid out again on resize.
+  substitute("    text += '{|}http://parall.ax/vtop'\n", '')
+  substitute('    footerRight.setContent(text)', `    const vtop2Url = 'https://github.com/voquanghoa/vtop2'
+    const vtop2Footer = () => footerRight.setContent(
+      blessed.helpers.stripTags(text).length + 3 + vtop2Url.length <= screen.width ? text + '{|}' + vtop2Url : text)
+    vtop2Footer()
+    screen.on('resize', vtop2Footer)`)
+  // vtop2's own keys, those of the Process List as the Focused Panel
+  // (docs/adr/0009-own-key-bindings.md, 0013-keys-act-on-the-focused-panel.md).
   substitute(`      'dd': 'Kill process',
       'j': 'Down',
       'k': 'Up',
@@ -239,9 +248,9 @@ function runOne ([name, cols, rows, theme, ticks, steps = []]) {
       'G': 'Jump to bottom',
       'c': 'Sort by CPU',
       'm': 'Sort by Mem'`, `      '⌫⌫': 'Kill',
-      '↑↓': 'Move',
-      '[': 'CPU',
-      ']': 'Mem',
+      '←↕→': 'Move',
+      'Enter': 'Info',
+      '[]': 'Sort',
       '|': 'Pause',
       '\\\\': 'Theme',
       '?': 'Help',

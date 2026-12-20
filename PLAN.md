@@ -121,6 +121,16 @@ not cover them, so they have their own tests.
   `⌫⌫` or `Delete` twice kills; `[`/`]` sort by CPU/memory; `-`/`+` zoom;
   `\` Theme Picker; `|` pause; `?` help. The Footer reads
   `⌫⌫ Kill  ↑↓ Move  ←→ Top/Bottom  [ CPU  ] Mem  | Pause  \ Theme  ? Help`.
+  Changed by the Focused Panel, below.
+- **Focused Panel** ([ADR 0013](docs/adr/0013-keys-act-on-the-focused-panel.md)):
+  keys act on one Panel, drawn with a heavy border in the chart colour.
+  `Tab`/`Shift+Tab`, clicks, and arrows that are unused or at an edge move
+  the focus; `Space` (and
+  `Enter` where the Panel does not use it) opens Full Screen. `←`/`→` no
+  longer jump in the Process List. Each chart has its own Zoom Level, saved
+  in the config, and `0` resets it. The Footer lists the Focused Panel's keys
+  and leaves out the URL when it does not fit. The reference draws every
+  border as vtop did and zooms each chart in turn.
 - **Sort by any column:** clicking a header sorts by it (Command A–Z first,
   numbers largest first) and clicking again reverses it; `▼`/`▲` follows the
   sorted column's name.

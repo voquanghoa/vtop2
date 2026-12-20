@@ -28,8 +28,20 @@ _Avoid_: process table, task list
 **Footer**:
 The bottom row listing the key bindings on the left and the project URL, or the Update Notice, on the right.
 
+**Panel**:
+One of the four bordered areas between the Header and the Footer: the CPU Chart, the Overview, the Memory Chart and the Process List.
+_Avoid_: box, window, pane
+
+**Focused Panel**:
+The one Panel that receives the keys that belong to a Panel. Keys that belong to no Panel, such as the Theme Picker's, work whichever Panel is focused.
+_Avoid_: active panel, selected panel (selected is the Process Group's)
+
+**Full Screen**:
+A Panel filling the screen between the Header and the Footer, often with more to show than it has room for beside the others.
+_Avoid_: maximized view, zoom (Zoom Level is the charts')
+
 **Zoom Level**:
-How many screen columns one sample occupies in both charts, from 1/8 (zoomed out) to 8 (zoomed in).
+How many screen columns one sample occupies in one chart, from 1/8 (zoomed out) to 8 (zoomed in). Each chart has its own.
 _Avoid_: graph scale
 
 **Theme**:
@@ -79,11 +91,11 @@ A view of every process in the selected Process Group, from which the group can 
 _Avoid_: inspector, info
 
 **Full Screen Process List**:
-The Process List filling the screen, with more columns and a Search.
+The Process List in Full Screen, with more columns and a Search.
 _Avoid_: maximized view, zoom (Zoom Level is the charts')
 
 **Full Screen Overview**:
-The Overview filling the screen, with more about the machine: its operating system, every temperature sensor, network interface and physical disk.
+The Overview in Full Screen, with more about the machine: its operating system, every temperature sensor, network interface and physical disk.
 _Avoid_: maximized view, zoom (Zoom Level is the charts'), system info
 
 **Search**:
