@@ -99,6 +99,7 @@ features and fixes vtop's known bugs. See
 - [BuildersWave](https://builderswave.com/product/vtop2)
 - [crates.io](https://crates.io/crates/vtop2)
 - [Unikorn](https://unikorn.vn/p/vtop2)
+- [Built with Rust](https://builtwithrust.com/projects/vtop2)
 
 Also in [awesome-rust-apps](https://github.com/jaywcjlove/awesome-rust-apps)
 and [awesome-rust](https://github.com/awesome-rust-com/awesome-rust).

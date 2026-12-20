@@ -37,5 +37,6 @@ vtop2 is a ground-up Rust rewrite of vtop, a Node.js tool by James Hall that has
 - [BuildersWave](https://builderswave.com/product/vtop2)
 - [crates.io](https://crates.io/crates/vtop2)
 - [Unikorn](https://unikorn.vn/p/vtop2)
+- [Built with Rust](https://builtwithrust.com/projects/vtop2)
 - [awesome-rust-apps](https://github.com/jaywcjlove/awesome-rust-apps)
 - [awesome-rust](https://github.com/awesome-rust-com/awesome-rust)
