@@ -82,11 +82,22 @@ jobs:
           mv "$file.new" "$file"
           rm -f fresh.csv merged.csv
 
+      - name: Write the downloads badge
+        # The README badge reads badge.json through shields.io's endpoint
+        # badge. The total is the sum of the archive counters on the latest
+        # date in downloads.csv, so it counts the same downloads as the file.
+        run: |
+          set -euo pipefail
+          cd stats
+          total=$(awk -F, 'NR > 1 { if (last == "" || $1 > last) last = $1; sum[$1] += $4 } END { print sum[last] + 0 }' downloads.csv)
+          jq -n --arg total "$total" \
+            '{schemaVersion: 1, label: "downloads", message: $total, color: "blue", cacheSeconds: 3600}' > badge.json
+
       - name: Commit
         run: |
           set -euo pipefail
           cd stats
-          git add downloads.csv tap-clones.csv
+          git add downloads.csv tap-clones.csv badge.json
           if git diff --cached --quiet; then
             echo "No change."
             exit 0
