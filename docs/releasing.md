@@ -167,6 +167,9 @@ saves both once a day to the `stats` branch (never `main`):
 
 - `downloads.csv`: `date,tag,asset,downloads`, one row per archive and day.
 - `tap-clones.csv`: `date,clones,unique_clones` for `voquanghoa/homebrew-tap`.
+- `badge.json`: the total of the archive counters on the latest day, for the
+  Downloads badge in the README. shields.io draws the badge from this file
+  (its [endpoint badge](https://shields.io/badges/endpoint-badge)).
 
 The clone traffic needs push access to the Tap, so the workflow reads it with
 the `HOMEBREW_TAP_TOKEN` secret. If that token is missing or refused, the
